@@ -1,0 +1,1526 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مختبرات فائق</title>
+<meta name="claude:search" content="Faeq Labs, a bright Arabic-first science game for children with an animated robot guide. Three labs: science experiments, wiring potato batteries and LED circuits, and pretend network safety games on firewalls, passwords and fake links, with step checklists and badges. Also available in English and French.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;700;800&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ===== SHARED DESIGN TOKENS (all labs) ===== */
+:root{
+  --bg:#eef8ff; --surface:#ffffff; --ink:#172554; --ink-soft:#475577; --line:#cfe0f5;
+  --primary:#2457e6; --primary-ink:#ffffff; --accent:#ffb020; --ok:#0f8a5f; --warn:#c2410c; --danger:#c81e3a;
+  --lab-science:#7c3aed; --lab-electronics:#d97706; --lab-network:#0e7490;
+  --r-lg:22px; --r-md:14px; --r-pill:999px;
+  --shadow:0 6px 0 rgba(36,87,230,.10),0 10px 26px rgba(23,37,84,.08);
+  --font-head:"Baloo Bhaijaan 2","Tajawal",system-ui,sans-serif; --font-body:"Tajawal",system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--font-body);color:var(--ink);font-size:16px;line-height:1.55;min-height:100vh;
+  background:radial-gradient(circle at 12% 18%,#fff3c4 0 110px,transparent 112px),radial-gradient(circle at 92% 70%,#d9f7e8 0 150px,transparent 152px),
+  linear-gradient(#dcebfb 1px,transparent 1px) 0 0/34px 34px,linear-gradient(90deg,#dcebfb 1px,transparent 1px) 0 0/34px 34px,var(--bg)}
+h1,h2,h3{font-family:var(--font-head);margin:0;line-height:1.3}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:2px solid var(--line);background:var(--surface);border-radius:var(--r-md);padding:8px 12px;font-weight:700;transition:transform .12s,box-shadow .12s}
+button:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 4px 0 var(--line)}
+button:active:not(:disabled){transform:translateY(1px);box-shadow:none}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+/* ===== TOP BAR ===== */
+header{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.96);border-bottom:3px solid var(--line);padding:8px 14px}
+.bar{max-width:1280px;margin:auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.brand{font-family:var(--font-head);font-weight:800;font-size:1.3rem;color:var(--primary);margin-inline-end:6px}
+.tabs,.pills,.tools-top{display:flex;gap:6px;flex-wrap:wrap}
+.tools-top{margin-inline-start:auto;align-items:center}
+.tab{font-family:var(--font-head);padding:5px 12px}
+.tab[aria-selected="true"]{background:var(--lab,var(--primary));border-color:var(--lab,var(--primary));color:#fff}
+.tab small{font-weight:500;font-size:.72rem;background:var(--accent);color:var(--ink);border-radius:var(--r-pill);padding:0 7px;margin-inline-start:6px}
+.pill{border-radius:var(--r-pill);padding:5px 14px}
+.pill[aria-selected="true"]{background:#fff3c4;border-color:var(--accent)}
+.tools-top button,.tools-top select{padding:5px 10px;border-radius:var(--r-pill);border:2px solid var(--line);background:#fff;font-weight:700}
+.tools-top [aria-pressed="true"]{background:#d9f7e8;border-color:var(--ok)}
+.row2{margin-top:6px}
+
+</style>
+<header>
+  <div class="bar">
+    <button id="menuBtn" type="button" aria-expanded="false" aria-controls="drawer">☰</button>
+    <span class="brand" id="brand"></span>
+    <div class="tools-top">
+      <button id="voiceBtn" type="button" aria-pressed="false"></button>
+      <button id="resetBtn" type="button"></button>
+    </div>
+  </div>
+  <div class="bar progress">
+    <span id="stepNow" aria-live="polite"></span>
+    <div class="track" id="track"></div>
+  </div>
+</header>
+<div id="backdrop" hidden></div>
+<aside id="drawer" inert>
+  <div class="drawer-head"><h2 id="menuTitle"></h2><button id="closeMenu" type="button">✕</button></div>
+  <nav id="menu"></nav>
+  <details class="sec" id="voiceSec"><summary id="voiceTitle"></summary><div id="voicePanel"></div></details>
+  <details class="sec" id="stepsSec"><summary id="stepsTitle"></summary><ol class="steps" id="steps"></ol></details>
+  <div class="drawer-row"><select id="soundSel"></select><select id="langSel" aria-label="Language"><option value="ar">العربية</option><option value="en">EN</option><option value="fr">FR</option></select></div>
+</aside>
+
+
+<style>
+/* ===== LAYOUT + CARDS ===== */
+main{max-width:1200px;margin:14px auto;padding:0 14px 40px;display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:14px;align-items:start}
+.card{background:var(--surface);border:2px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:14px}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+/* stage */
+#stageWrap{position:relative;border-radius:var(--r-md);overflow:hidden;background:linear-gradient(#f7fbff 0 76%,#f6d9a8 76% 78%,#e9c387 78%)}
+#stage{display:block;width:100%;height:auto;aspect-ratio:600/440;touch-action:pan-y}
+#stageWrap.over{outline:4px dashed var(--primary);outline-offset:-6px}
+.title-row{display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:8px;flex-wrap:wrap}
+.title-row h1{font-size:1.25rem}
+.title-row span{color:var(--ink-soft);font-size:.88rem}
+/* tools */
+.tool-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px}
+.tool{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;line-height:1.3;touch-action:none;user-select:none;position:relative}
+.tool .ico{font-size:1.9rem;line-height:1.2}
+.tool.done{background:#e8f8f0;border-color:var(--ok)}
+.tool.next{border-color:var(--accent);animation:pulse 1.1s infinite}
+.tool.next::after,.ctl.next::after{content:"👇";position:absolute;top:-24px;inset-inline-start:50%;margin-inline-start:-12px;font-size:1.4rem;animation:point .7s infinite alternate;pointer-events:none}
+@keyframes pulse{50%{box-shadow:0 0 0 7px rgba(255,176,32,.35)}}
+@keyframes point{to{transform:translateY(6px)}}
+.ghost{position:fixed;z-index:50;font-size:2.6rem;pointer-events:none;transform:translate(-50%,-70%) rotate(-18deg)}
+.ctl{position:relative;border:2px solid var(--line);border-radius:var(--r-md);padding:8px 12px;margin-top:14px}
+.ctl.next{border-color:var(--accent);animation:pulse 1.1s infinite}
+.ctl label{display:flex;justify-content:space-between;font-weight:700;gap:8px}
+.ctl input[type=range]{width:100%;accent-color:var(--warn)}
+#toolsCard h2,#stepsCard h2,#readCard h2{font-size:1.05rem;margin-bottom:10px}
+.hint{color:var(--ink-soft);font-size:.86rem;margin:8px 0 0}
+/* readouts */
+.reads{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.read{background:#f2f7ff;border-radius:var(--r-md);padding:8px 10px}
+.read b{display:block;font-family:var(--font-head);font-size:1.25rem;font-variant-numeric:tabular-nums}
+.read span{font-size:.82rem;color:var(--ink-soft)}
+</style>
+
+<style>
+/* ===== FAEQ (shared mascot) ===== */
+.arena{display:grid;grid-template-columns:180px minmax(0,1fr);gap:10px;align-items:start}
+#flyLane{align-self:stretch;position:relative}
+#flight{display:flex;flex-direction:column;align-items:center;gap:8px;transition:margin-top 1s ease-in-out}
+#faeqBig{width:112px;flex:none;animation:fly 5s ease-in-out infinite;cursor:pointer}
+#faeqBig.swoop{animation:swoop 1.1s ease-in-out}
+@keyframes fly{0%,100%{transform:translate(0,0) rotate(-3deg)}25%{transform:translate(12px,-9px) rotate(4deg)}50%{transform:translate(0,-3px) rotate(1deg)}75%{transform:translate(-12px,-10px) rotate(-6deg)}}
+@keyframes swoop{30%{transform:translate(-20px,-26px) rotate(-20deg) scale(1.15)}65%{transform:translate(20px,-14px) rotate(18deg) scale(1.1)}}
+.bubble{position:relative;width:100%;min-width:0;background:#f2f7ff;border:2px solid var(--line);border-radius:var(--r-md);padding:8px 10px;font-size:.93rem;text-align:center}
+.bubble::before{content:"";position:absolute;top:-8px;left:50%;width:12px;height:12px;margin-left:-6px;background:#f2f7ff;border:solid var(--line);border-width:2px 0 0 2px;transform:rotate(45deg)}
+.under{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+#gearList{display:flex;flex-wrap:wrap;gap:6px}
+#gearList button{font-size:.82rem;padding:2px 10px;border-radius:var(--r-pill);background:#eefbf5;border-color:#a7e3c8}
+.faeq .jet,.faeq .talk{display:none}
+#faeqBig .jet{display:block}
+.faeq .flame{animation:flame .18s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:top}
+@keyframes flame{to{transform:scaleY(1.45)}}
+.faeq.talking .mouth{display:none}
+.faeq.talking .talk{display:block;animation:talk .24s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}
+@keyframes talk{from{transform:scaleY(.3)}to{transform:scaleY(1.15)}}
+@media(max-width:620px){.arena{grid-template-columns:minmax(0,1fr)}#flight{flex-direction:row;margin-top:0!important;align-items:flex-start}#faeqBig{width:76px}.bubble{flex:1;text-align:start}.bubble::before{display:none}}
+.bubble strong{font-family:var(--font-head);color:var(--primary)}
+.bubble p{margin:2px 0;min-height:4.6em}
+.safety{background:#fff0e6;border:2px solid #ffc9a3;border-radius:var(--r-md);padding:6px 10px;font-size:.88rem;margin:6px 0 0}
+.under .replay{font-size:.82rem;padding:2px 10px;border-radius:var(--r-pill)}
+.faeq .bob{animation:bob 1.8s ease-in-out infinite}
+.faeq[data-mood=celebrating] .bob{animation:jump .55s ease-in-out infinite}
+.faeq[data-mood=excited] .bob{animation:bob .7s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-4px)}}
+@keyframes jump{50%{transform:translateY(-10px)}}
+.faeq .face{display:none}
+.faeq[data-mood=curious] .f-curious,.faeq[data-mood=excited] .f-excited,.faeq[data-mood=cautious] .f-cautious,.faeq[data-mood=celebrating] .f-celebrating{display:block}
+.faeq .armUp{display:none}
+.faeq .gear{display:none}
+.faeq[data-mood=celebrating] .armUp{display:block}
+.faeq[data-mood=celebrating] .armDown{display:none}
+/* checklist + walking track */
+.track{position:relative;height:74px;margin:0 18px 10px}
+.track .rail{position:absolute;inset-inline:0;bottom:8px;height:6px;background:var(--line);border-radius:6px}
+.track .fill{position:absolute;inset-inline-start:0;bottom:8px;height:6px;background:var(--ok);border-radius:6px;transition:width .5s}
+.track .dot{position:absolute;bottom:3px;width:16px;height:16px;margin-inline-start:-8px;border-radius:50%;background:#fff;border:3px solid var(--line)}
+.track .dot.ok{background:var(--ok);border-color:var(--ok)}
+#walker{position:absolute;bottom:14px;width:44px;margin-inline-start:-22px;transition:inset-inline-start .8s ease-in-out}
+ol.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+ol.steps li{display:flex;gap:8px;align-items:center;padding:5px 8px;border-radius:10px}
+ol.steps li i{font-style:normal;width:24px;height:24px;flex:none;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:.8rem;font-weight:700}
+ol.steps li.ok i{background:var(--ok);border-color:var(--ok);color:#fff}
+ol.steps li.cur{background:#fff7da;font-weight:700}
+/* badge dialog */
+#badge{position:fixed;inset:0;z-index:40;background:rgba(23,37,84,.45);display:grid;place-items:center;padding:16px}
+#badge[hidden]{display:none}
+#badge .card{max-width:420px;width:100%;text-align:center;max-height:92vh;overflow:auto;animation:popin .4s}
+@keyframes popin{from{transform:scale(.6);opacity:0}}
+#badge .medal{font-size:4.5rem;line-height:1.2}
+#badge ul{text-align:start;padding-inline-start:20px}
+#badge .actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.primary{background:var(--primary);border-color:var(--primary);color:var(--primary-ink)}
+.confetti{position:fixed;top:-12px;width:10px;height:14px;z-index:45;pointer-events:none;animation:fall 2.6s linear forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(700deg)}}
+/* ----- top progress bar ----- */
+#menuBtn{font-size:1.3rem;line-height:1;padding:6px 12px}
+.bar.progress{margin-top:4px;flex-wrap:nowrap;gap:12px}
+#stepNow{font-weight:700;font-size:.9rem;flex:0 1 270px;min-width:0}
+.progress .track{flex:1;height:52px;margin:0 22px;min-width:0}
+.progress #walker{width:32px;margin-inline-start:-16px}
+#more{margin-top:10px}
+#more summary{cursor:pointer;font-weight:700;color:var(--ink-soft)}
+#more .reads,#more #gearList{margin-top:10px}
+/* ----- closable side menu ----- */
+#backdrop{position:fixed;inset:0;z-index:29;background:rgba(23,37,84,.4)}
+#backdrop[hidden]{display:none}
+#drawer{position:fixed;top:0;bottom:0;inset-inline-start:0;z-index:30;width:min(320px,86vw);overflow-y:auto;background:#fff;padding:14px;box-shadow:0 0 30px #17255444;transform:translateX(-105%);visibility:hidden;transition:transform .25s,visibility .25s}
+[dir=rtl] #drawer{transform:translateX(105%)}
+#drawer.open{transform:none;visibility:visible}
+.drawer-head{display:flex;justify-content:space-between;align-items:center}
+#drawer h2{font-size:1.15rem}
+#drawer summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;border:2px solid var(--line);border-radius:var(--r-md);padding:10px 12px;margin-top:10px}
+#drawer summary::-webkit-details-marker{display:none}
+#drawer summary::after{content:"▾";transition:transform .2s}
+#drawer details[open]>summary::after{transform:rotate(180deg)}
+#drawer .sec>summary{font-family:var(--font-head);background:#f2f7ff}
+#drawer .sec>:not(summary){margin-top:10px}
+.drawer-row{border-top:2px solid var(--line);padding-top:10px}
+#menu .tab{font-family:var(--font-head);border-inline-start:10px solid var(--lab)}
+#menu .pill{display:block;width:100%;text-align:start;margin-top:5px;border-radius:var(--r-md);font-weight:500;padding-inline-start:26px}
+#voicePanel{display:flex;flex-direction:column;gap:8px}
+#voicePanel label{display:flex;flex-direction:column;font-weight:700;font-size:.85rem}
+#voicePanel select,.drawer-row select{border:2px solid var(--line);border-radius:var(--r-md);background:#fff;padding:5px 8px;max-width:100%}
+.drawer-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+@media(max-width:620px){
+  header{padding:5px 8px}.brand{font-size:1.05rem}
+  .tools-top button{font-size:.8rem}
+  .bar.progress{flex-wrap:wrap;gap:0}#stepNow{flex-basis:100%;font-size:.82rem}
+  .progress .track{flex-basis:calc(100% - 44px);flex-grow:0;height:54px}
+}
+/* ----- one-screen environment: Faeq | experiment | tools ----- */
+main{display:block;max-width:1400px;margin:0 auto;padding:8px;height:calc(100vh - var(--hh,120px));height:calc(100dvh - var(--hh,120px));min-height:360px}
+#stageCard{height:100%;display:flex;flex-direction:column;padding:8px;gap:6px;background:linear-gradient(#f7fbff 0 70%,#f6e2bd 70%)}
+.title-row{margin:0;align-items:center;flex-wrap:nowrap;position:relative}
+.title-row h1{font-size:1.05rem}
+#more{margin:0;margin-inline-start:auto;font-size:.82rem}
+#more summary{white-space:nowrap;border:2px solid var(--line);border-radius:var(--r-pill);background:#fff;padding:1px 10px;list-style:none}
+#more .pop{position:absolute;z-index:8;top:100%;inset-inline:0;max-width:430px;margin-inline:auto;max-height:60vh;overflow:auto;background:#fff;border:2px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow);padding:10px}
+.arena{flex:1;min-height:0;display:grid;gap:8px;grid-template-columns:minmax(0,210px) minmax(0,1fr) 208px;grid-template-rows:minmax(0,1fr);align-items:stretch}
+#fit{container-type:size;min-width:0;min-height:0;display:grid;place-items:center}
+#stageWrap{width:100%;width:min(100cqw,100cqh * 600 / 440);background:transparent}
+#flyLane,#toolsCard{min-height:0;background:rgba(255,255,255,.62);backdrop-filter:blur(4px);border:2px solid #cfe0f5aa;border-radius:var(--r-md)}
+#flyLane{display:flex;flex-direction:column;padding:6px;overflow:hidden}
+#flight{min-height:0;flex:1;justify-content:flex-start}
+#faeqBig{width:88px}
+.bubble{background:rgba(242,247,255,.72);min-height:0;overflow:auto;font-size:.9rem}
+.bubble p{min-height:0}
+.bubble .replay{font-size:.76rem;padding:0 9px;border-radius:var(--r-pill)}
+#toolsCard{overflow:auto;padding:4px 6px 6px}
+#toolsTitle{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#tools{padding-top:20px}
+#tools .tool-grid{grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:6px}
+#tools .tool{padding:4px 2px;font-size:.76rem;gap:0;line-height:1.2;background:rgba(255,255,255,.86)}
+#tools .tool.done{background:#e8f8f0}
+#tools .tool .ico{font-size:1.45rem}
+#tools .hint:not(#tools .urls .hint){margin:4px 0 0;font-size:.75rem}
+#tools .tool-grid+.hint{display:none}
+#tools .ctl{margin-top:8px;padding:4px 8px;font-size:.82rem;background:rgba(255,255,255,.86)}
+#tools .nowcard{margin:8px 0 0;padding:4px 8px;font-size:.8rem;background:#fff}
+#tools .field{margin-bottom:6px;padding:4px 8px}
+#tools .url{font-size:.74rem;padding:5px 6px}
+#tools .urls{gap:5px;margin-bottom:6px}
+@media(max-width:759px){
+  main{padding:4px}
+  #stageCard{padding:5px;gap:4px}
+  .arena{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(150px,1fr) auto;gap:5px}
+  #flight{flex-direction:row;align-items:flex-start;margin-top:0!important;gap:6px}
+  #faeqBig{width:58px}
+  .bubble{flex:1;max-height:88px;text-align:start;font-size:.84rem;padding:4px 8px}
+  .bubble strong,.bubble::before{display:none}
+  #toolsCard{max-height:38vh}
+  #tools{padding-top:16px}
+  #tools .tool-grid{grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:4px}
+  #tools .tool{font-size:.68rem}
+  #tools .tool .ico{font-size:1.2rem}
+  #tools .urls .hint{display:none}
+  #badgeCount{font-size:.75rem;white-space:nowrap}
+  .title-row h1{font-size:.9rem}
+}
+/* short landscape screens (a phone on its side) */
+@media(max-height:520px){
+  main{min-height:250px;padding:3px}
+  header{padding:2px 8px;display:flex;gap:10px;align-items:center}
+  header .bar{flex-wrap:nowrap;margin:0}header .brand{display:none}
+  .bar.progress{flex:1;min-width:0}#stepNow{flex:0 1 200px;font-size:.74rem}
+  .progress .track{height:40px;flex:1}.progress #walker{width:24px;margin-inline-start:-12px}
+  .tools-top button,#menuBtn{font-size:.74rem;padding:2px 8px}
+  #stageCard{padding:4px;gap:3px}
+  .arena{grid-template-columns:minmax(0,170px) minmax(0,1fr) 190px;grid-template-rows:minmax(0,1fr)}
+  #flight{flex-direction:column;align-items:center;margin-top:0!important}
+  #faeqBig{width:48px}.bubble{font-size:.76rem;max-height:none;flex:0 1 auto}.bubble strong,.bubble::before{display:none}
+  #toolsCard{max-height:none}
+}
+</style>
+<main>
+  <section class="card" id="stageCard">
+    <div class="title-row"><h1 id="expTitle"></h1>
+      <details id="more"><summary id="readTitle"></summary><div class="pop"><div class="reads" id="reads"></div><div id="gearList"></div><div class="safety" id="safety"></div></div></details>
+      <span id="badgeCount"></span></div>
+    <div class="arena">
+      <div id="flyLane">
+        <div id="flight">
+          <div id="faeqBig"></div>
+          <div class="bubble"><strong id="faeqName"></strong><p id="say" aria-live="polite"></p><button class="replay" id="replayBtn" type="button"></button></div>
+        </div>
+      </div>
+      <div id="fit"><div id="stageWrap"><canvas id="stage" width="600" height="440" role="img"></canvas><div id="overlay" style="position:absolute;inset:0;pointer-events:none"></div></div></div>
+      <div id="toolsCard"><h2 id="toolsTitle"></h2><div id="tools"></div></div>
+    </div>
+  </section>
+</main>
+<div id="badge" hidden role="dialog" aria-modal="true" aria-labelledby="badgeH"><div class="card" id="badgeCard"></div></div>
+
+<!-- =====================================================================
+     SHARED CORE. To export one lab on its own: keep the core + that lab's <script>.
+     LAB CONTRACT:  Faeq.registerLab({ id, color, icon, i18n:{ar,en,fr}, experiments:[EXP] })
+     EXP = { id, icon, steps:[stepId], data():plainJSON,
+             mount(ctx) -> { draw(g,dt,time), sync() } }
+     i18n keys per experiment:  "<exp>.title", "<exp>.intro", "<exp>.safety",
+             "<exp>.s.<step>" (checklist), "<exp>.say.<key>", "<exp>.learn" (array), "<exp>.badge"
+     STATE SCHEMA (all JSON):
+       { v:2, lang, sound:'classic'|'soft'|'mute', voice:bool, lab, exp:{[lab]:expId},
+         runs:{['lab.exp']:{ done:{[step]:true}, data:{}, say:[key,mood], finished:bool }},
+         badges:['lab.exp'] }
+     ===================================================================== -->
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const el=(tag,props={},...kids)=>{const n=document.createElement(tag);for(const[k,v]of Object.entries(props)){if(k==='class')n.className=v;else if(k.startsWith('on'))n.addEventListener(k.slice(2),v);else if(k in n&&k!=='list')n[k]=v;else n.setAttribute(k,v)}n.append(...kids);return n};
+
+/* ---------- shared strings ---------- */
+const UI={
+ ar:{brand:'🔬 مختبرات فائق',soon:'قريبًا',reset:'↺ إعادة',voiceOn:'🔊 الراوي: يعمل',voiceOff:'🔈 الراوي: متوقف',classic:'🎵 مختبر كلاسيكي',soft:'🧸 ألعاب ناعمة',mute:'🔇 صامت',sound:'المؤثرات الصوتية',faeq:'فائق',replay:'🔁 أعد الشرح',tools:'أدوات التجربة',steps:'خطواتي',reads:'القراءات المباشرة',badges:'الأوسمة: ',dragHint:'اضغط على الأداة، أو اسحبها إلى منطقة التجربة.',noVoice:'لا يوجد صوت عربي في هذا الجهاز، لذلك سأكتب لك الشرح.',well:'أحسنت!',menu:'المختبرات والتجارب',more:'📊 القراءات والأمان',stepWord:'الخطوة',allDone:'أكملت كل الخطوات!',voiceSet:'🗣️ صوت فائق',style:'شخصية الصوت',device:'أصوات الجهاز',speed:'السرعة',auto:'تلقائي',test:'▶ جرّب الصوت',hello:'مرحبًا، أنا فائق! هل يعجبك صوتي؟',deviceNote:'الأصوات المتاحة تختلف من جهاز إلى آخر. غيّر الشخصية أو السرعة إن كان في جهازك صوت واحد.',st_friendly:'فائق المرح',st_kid:'طفل صغير',st_scientist:'العالِم',st_calm:'هادئ وبطيء',st_robot:'روبوت',learned:'ماذا تعلّمنا؟',again:'أعد التجربة',next:'التجربة التالية',close:'إغلاق',lockedLab:'هذا المختبر سيُفتح قريبًا. لنكمل تجارب العلوم أولًا!'},
+ en:{brand:'🔬 Faeq Labs',soon:'soon',reset:'↺ Reset',voiceOn:'🔊 Narration on',voiceOff:'🔈 Narration off',classic:'🎵 Lab Classic',soft:'🧸 Soft Toy',mute:'🔇 Mute',sound:'Sound pack',faeq:'Faeq',replay:'🔁 Say again',tools:'Experiment tools',steps:'My steps',reads:'Live readouts',badges:'Badges: ',dragHint:'Tap a tool, or drag it onto the experiment.',noVoice:'This device has no voice for this language, so read my captions.',well:'Well done!',menu:'Labs & experiments',more:'📊 Readouts',stepWord:'Step',allDone:'All steps done!',voiceSet:'🗣️ Faeq’s voice',style:'Voice character',device:'Device voices',speed:'Speed',auto:'Automatic',test:'▶ Try the voice',hello:'Hi, I’m Faeq! Do you like my voice?',deviceNote:'Available voices differ by device. Change character or speed if yours has only one.',st_friendly:'Cheerful Faeq',st_kid:'Little kid',st_scientist:'Scientist',st_calm:'Calm and slow',st_robot:'Robot',learned:'What did we learn?',again:'Try again',next:'Next experiment',close:'Close',lockedLab:'That lab is opening soon. Let’s finish the science experiments first!'},
+ fr:{brand:'🔬 Labos de Faeq',soon:'bientôt',reset:'↺ Recommencer',voiceOn:'🔊 Voix activée',voiceOff:'🔈 Voix coupée',classic:'🎵 Labo classique',soft:'🧸 Jouet doux',mute:'🔇 Muet',sound:'Sons',faeq:'Faeq',replay:'🔁 Répète',tools:'Outils',steps:'Mes étapes',reads:'Mesures en direct',badges:'Badges : ',dragHint:'Touche un outil ou fais-le glisser sur l’expérience.',noVoice:'Pas de voix pour cette langue sur cet appareil : lis mes légendes.',well:'Bravo !',menu:'Labos et expériences',more:'📊 Mesures',stepWord:'Étape',allDone:'Toutes les étapes sont faites !',voiceSet:'🗣️ Voix de Faeq',style:'Personnage',device:'Voix de l’appareil',speed:'Vitesse',auto:'Automatique',test:'▶ Essayer',hello:'Salut, moi c’est Faeq ! Tu aimes ma voix ?',deviceNote:'Les voix dépendent de l’appareil.',st_friendly:'Faeq joyeux',st_kid:'Petit enfant',st_scientist:'Savant',st_calm:'Calme et lent',st_robot:'Robot',learned:'Qu’avons-nous appris ?',again:'Refaire',next:'Expérience suivante',close:'Fermer',lockedLab:'Ce labo ouvre bientôt. Finissons d’abord les sciences !'}
+};
+/* tabs for labs not yet loaded show as "soon" */
+const PLANNED=[{id:'science',icon:'🧪',color:'var(--lab-science)',name:{ar:'العلوم والتفاعلات',en:'Science & Reactions',fr:'Sciences et réactions'}},
+ {id:'electronics',icon:'⚡',color:'var(--lab-electronics)',name:{ar:'الإلكترونيات والدوائر',en:'Electronics & Circuits',fr:'Électronique et circuits'}},
+ {id:'network',icon:'🛡️',color:'var(--lab-network)',name:{ar:'الشبكات والأمان',en:'Networks & Cyber Safety',fr:'Réseaux et cybersécurité'}}];
+const labs={};
+let S={v:2,lang:'ar',sound:'classic',voice:false,lab:'science',exp:{},runs:{},badges:[],style:'friendly',speed:1,voiceName:{},talks:false};
+let view=null,exp=null,lab=null,tools={},ctls={};
+
+const t=(k)=>(lab&&lab.i18n[S.lang][k])??UI[S.lang][k]??k;
+const xt=(k)=>lab.i18n[S.lang][exp.id+'.'+k]??t(k); /* experiment string, else lab-wide string */
+const run=()=>{const key=lab.id+'.'+exp.id;return S.runs[key]||(S.runs[key]={done:{},data:exp.data(),say:['intro','curious'],finished:false})};
+const curStep=()=>exp.steps.find(s=>!run().done[s]);
+function save(){try{localStorage.setItem('faeq.v1',JSON.stringify({lang:S.lang,sound:S.sound,voice:S.voice,badges:S.badges,style:S.style,speed:S.speed,voiceName:S.voiceName,talks:S.talks}))}catch(e){}}
+
+/* ---------- safety wardrobe ---------- */
+const GEAR={'science.volcano':['coat','goggles','gloves'],'science.density':['apron','goggles','gloves'],'science.phase':['apron','shield','mitts'],
+  'electronics.potato':['goggles','gloves'],'electronics.buzzer':['goggles','muffs','gloves'],'electronics.circuit':['goggles','insul'],
+  'network.packets':['helmet','headset','cyber'],'network.password':['helmet','cyber'],'network.phish':['cyber','magnifier']};
+const GEARTXT={
+ coat:{i:'🥼',ar:['معطف المختبر','يحمي ملابسي وجلدي من الرذاذ.'],en:['Lab coat','It protects my clothes and skin from splashes.'],fr:['Blouse','Elle protège mes habits et ma peau.']},
+ apron:{i:'🦺',ar:['المريلة','تحمي ملابسي من الانسكاب.'],en:['Apron','It keeps spills off my clothes.'],fr:['Tablier','Il protège des éclaboussures.']},
+ goggles:{i:'🥽',ar:['نظارات الأمان','تحمي عينيّ من الرذاذ والشظايا.'],en:['Safety goggles','They protect my eyes from splashes and bits.'],fr:['Lunettes','Elles protègent mes yeux.']},
+ gloves:{i:'🧤',ar:['القفازات','تحمي يديّ وتبقيهما نظيفتين.'],en:['Gloves','They protect my hands and keep them clean.'],fr:['Gants','Ils protègent mes mains.']},
+ shield:{i:'😷',ar:['واقي الوجه','يحمي وجهي من البخار والرذاذ الساخن.'],en:['Face shield','It guards my face from steam and hot splashes.'],fr:['Visière','Elle protège mon visage de la vapeur.']},
+ mitts:{i:'🧤',ar:['قفازات الحرارة','الكأس الساخنة تحرق، فلا ألمسها بيد عارية.'],en:['Heat mitts','A hot beaker burns, so I never touch it bare-handed.'],fr:['Gants anti-chaleur','Un bécher chaud brûle.']},
+ insul:{i:'🧤',ar:['قفازات عازلة','عادة يلبسها المختصون مع الكهرباء. البطاريات الصغيرة آمنة أكثر، ومقابس المنزل لا نلمسها أبدًا.'],en:['Insulating gloves','Specialists wear these around electricity. Small batteries are much safer; we never touch wall sockets.'],fr:['Gants isolants','Les spécialistes les portent. On ne touche jamais les prises.']},
+ muffs:{i:'🎧',ar:['واقي الأذنين','الأصوات العالية تؤذي السمع.'],en:['Ear defenders','Loud sounds can harm hearing.'],fr:['Casque anti-bruit','Les bruits forts abîment l’ouïe.']},
+ helmet:{i:'⛑️',ar:['خوذة الحارس','رمز لأن حارس الشبكة يفكر قبل أن يضغط.'],en:['Guardian helmet','A symbol: a network guardian thinks before tapping.'],fr:['Casque de gardien','Un symbole : réfléchir avant de toucher.']},
+ headset:{i:'🎧',ar:['سماعة الحارس','لأستمع للتنبيهات وأخبر شخصًا كبيرًا.'],en:['Guardian headset','So I hear alerts and tell a grown-up.'],fr:['Micro-casque','Pour entendre les alertes.']},
+ cyber:{i:'🛡️',ar:['درع الأمان الرقمي','كلمات مرور قوية، وتحديثات، وحذر من الروابط.'],en:['Cyber shield','Strong passwords, updates and care with links.'],fr:['Bouclier numérique','Mots de passe forts, mises à jour, prudence.']},
+ magnifier:{i:'🔍',ar:['عدسة المحقق','أقرأ الرابط حرفًا حرفًا قبل أن أضغط.'],en:['Detective lens','I read each link letter by letter first.'],fr:['Loupe','Je lis chaque lien lettre par lettre.']}};
+function dress(){
+  const list=GEAR[lab.id+'.'+exp.id]||[];
+  document.querySelectorAll('.faeq .gear').forEach(g=>g.style.display=list.includes(g.dataset.g)?'block':'none');
+  $('gearList').replaceChildren(...list.map(k=>{const G=GEARTXT[k],[name,why]=G[S.lang];return el('button',{type:'button',onclick:()=>{$('say').textContent=name+': '+why;mood('curious');talk(name+': '+why)}},G.i+' '+name)}));
+}
+
+/* ---------- audio: synthesized, two packs ---------- */
+let ac=null,noiseBuf=null;
+function audio(){if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;ac=new C();noiseBuf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}if(ac.state==='suspended')ac.resume();return ac}
+function tone(f,dur,type,vol,when=0,to){const t0=ac.currentTime+when,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t0);if(to)o.frequency.exponentialRampToValueAtTime(to,t0+dur);g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(vol,t0+.012);g.gain.exponentialRampToValueAtTime(.0001,t0+dur);o.connect(g).connect(ac.destination);o.start(t0);o.stop(t0+dur+.02)}
+function noise(dur,freq,vol,when=0,to){const t0=ac.currentTime+when,s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noiseBuf;s.loop=true;f.type='bandpass';f.frequency.setValueAtTime(freq,t0);if(to)f.frequency.linearRampToValueAtTime(to,t0+dur);g.gain.setValueAtTime(.0001,t0);g.gain.linearRampToValueAtTime(vol,t0+.05);g.gain.exponentialRampToValueAtTime(.0001,t0+dur);s.connect(f).connect(g).connect(ac.destination);s.start(t0);s.stop(t0+dur)}
+function sfx(name){
+  if(S.sound==='mute'||!audio())return;
+  const soft=S.sound==='soft',w=soft?'sine':'square',v=soft?.14:.07,k=soft?.6:1;
+  ({
+    pour:()=>noise(1,500*k,.22,0,1400*k),
+    drop:()=>tone(900*k,.18,'sine',.2,0,300),
+    fizz:()=>{noise(2.6,5000*k,.12);for(let i=0;i<28;i++)tone((500+Math.random()*900)*k,.07,'sine',.06,Math.random()*2.4,1800*k)},
+    bubble:()=>tone((180+Math.random()*260)*k,.1,'sine',.1,0,700*k),
+    stir:()=>{for(let i=0;i<3;i++)noise(.28,800*k,.14,i*.3,1600*k)},
+    click:()=>tone(520*k,.07,w,v),
+    pop:()=>tone(300*k,.12,'sine',.2,0,800*k),
+    chime:()=>{tone(784*k,.25,w,v);tone(1175*k,.35,w,v,.1)},
+    win:()=>[523,659,784,1047].forEach((f,i)=>tone(f*k,.35,soft?'sine':'triangle',.16,i*.13)),
+    snap:()=>{noise(.06,3000*k,.3);tone(200*k,.08,w,v)},
+    spark:()=>{for(let i=0;i<6;i++)noise(.04,6000*k,.2,i*.035)},
+    ping:()=>{tone(1320*k,.15,'sine',.18);tone(1760*k,.3,'sine',.1,.09)},
+    alert:()=>{for(let i=0;i<3;i++)tone(440*k,.14,w,v,i*.22)}
+  }[name]||(()=>{}))();
+}
+/* ---------- narration with caption fallback ---------- */
+const STYLES={friendly:[1.15,.95],kid:[1.7,1.05],scientist:[.75,.92],calm:[1,.75],robot:[.3,.95]};
+let talkTimer=0,utter=null;
+function mouth(on){clearTimeout(talkTimer);$('faeqBig').querySelector('.faeq')?.classList.toggle('talking',on)}
+const voicesFor=()=>(window.speechSynthesis?.getVoices()||[]).filter(v=>v.lang.toLowerCase().startsWith(S.lang));
+function speak(text){
+  mouth(true);talkTimer=setTimeout(()=>mouth(false),Math.min(9000,text.length*55));
+  const sy=window.speechSynthesis;if(!sy)return !S.voice;sy.cancel();utter=null;if(!S.voice)return true;
+  const list=voicesFor(),v=list.find(x=>x.name===S.voiceName[S.lang])||list[0];
+  if(sy.getVoices().length&&!v)return false;
+  const u=utter=new SpeechSynthesisUtterance(text.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}⟷↔✓✖]/gu,''));
+  const [pitch,rate]=STYLES[S.style]||STYLES.friendly;
+  u.lang={ar:'ar-SA',en:'en-US',fr:'fr-FR'}[S.lang];if(v)u.voice=v;u.pitch=pitch;u.rate=rate*S.speed;
+  u.onstart=()=>{if(u===utter){mouth(true);talkTimer=setTimeout(()=>mouth(false),30000)}};
+  u.onend=u.onerror=()=>{if(u===utter)mouth(false)};
+  sy.speak(u);return true;
+}
+function talk(text){if(!speak(text))$('say').append(' ',el('small',{},'('+t('noVoice')+')'))}
+
+function renderVoicePanel(){
+  const list=voicesFor(),opt=(value,label)=>el('option',{value},label);
+  const style=el('select',{id:'vStyle',onchange:e=>{S.style=e.target.value;preview()}},...Object.keys(STYLES).map(k=>opt(k,t('st_'+k))));style.value=S.style;
+  const dev=el('select',{id:'vDevice',onchange:e=>{S.voiceName[S.lang]=e.target.value;preview()}},opt('',t('auto')),...list.map(v=>opt(v.name,v.name)));
+  dev.value=list.some(v=>v.name===S.voiceName[S.lang])?S.voiceName[S.lang]:'';
+  const speed=el('input',{id:'vSpeed',type:'range',min:'0.6',max:'1.4',step:'0.1',onchange:e=>{S.speed=+e.target.value;preview()}});speed.value=S.speed;
+  const row=(label,input)=>el('label',{},el('span',{},label),input);
+  $('voicePanel').replaceChildren(row(t('style'),style),row(t('device')+' ('+list.length+')',dev),row(t('speed'),speed),
+    el('button',{type:'button',class:'primary',onclick:preview},t('test')),el('p',{class:'hint'},t(window.speechSynthesis&&list.length?'deviceNote':'noVoice')));
+}
+function preview(){S.voice=true;save();chromeVoice();$('say').textContent=t('hello');mood('excited');talk(t('hello'))}
+function chromeVoice(){const vb=$('voiceBtn');vb.textContent=t(S.voice?'voiceOn':'voiceOff');vb.setAttribute('aria-pressed',S.voice);}
+
+/* ---------- Faeq: original robot guide ---------- */
+const FAEQ=`<svg class="faeq" data-mood="curious" viewBox="0 0 100 120" width="100%" aria-hidden="true"><ellipse cx="50" cy="114" rx="28" ry="4" fill="#17255422"/><g class="bob">
+<g class="jet"><g fill="#94a3b8" stroke="#475577" stroke-width="2"><rect x="17" y="72" width="11" height="24" rx="5"/><rect x="72" y="72" width="11" height="24" rx="5"/></g><g fill="#ff8a1f"><path class="flame" d="M18 96h9l-4.5 12z"/><path class="flame" d="M73 96h9l-4.5 12z"/></g></g>
+<path d="M50 18V8" stroke="#172554" stroke-width="3"/><circle cx="50" cy="7" r="6" fill="#ffb020"/>
+<g stroke="#2457e6" stroke-width="7" stroke-linecap="round" fill="none"><path class="armDown" d="M26 80Q12 84 13 96M74 80Q88 84 87 96"/><path class="armUp" d="M26 80Q10 72 11 56M74 80Q90 72 89 56"/></g>
+<rect x="28" y="72" width="44" height="34" rx="14" fill="#fff" stroke="#2457e6" stroke-width="4"/><circle cx="50" cy="88" r="7" fill="#22c58b"/>
+<rect x="34" y="104" width="12" height="8" rx="4" fill="#172554"/><rect x="54" y="104" width="12" height="8" rx="4" fill="#172554"/>
+<rect x="16" y="18" width="68" height="55" rx="24" fill="#2457e6"/><rect x="23" y="26" width="54" height="39" rx="17" fill="#e6f4ff"/>
+<circle cx="31" cy="54" r="4.5" fill="#ff9db0" opacity=".75"/><circle cx="69" cy="54" r="4.5" fill="#ff9db0" opacity=".75"/>
+<g stroke="#172554" stroke-width="3" stroke-linecap="round" fill="none">
+<g class="face f-curious"><g fill="#172554" stroke="none"><circle cx="39" cy="44" r="6"/><circle cx="61" cy="44" r="6"/></g><g fill="#fff" stroke="none"><circle cx="41" cy="42" r="2.2"/><circle cx="63" cy="42" r="2.2"/></g><path class="mouth" d="M42 55q8 6 16 0"/></g>
+<g class="face f-excited"><g fill="#172554" stroke="none"><circle cx="39" cy="43" r="6.5"/><circle cx="61" cy="43" r="6.5"/></g><g fill="#fff" stroke="none"><circle cx="41" cy="41" r="2.6"/><circle cx="63" cy="41" r="2.6"/><circle cx="37" cy="45" r="1.2"/><circle cx="59" cy="45" r="1.2"/></g><path class="mouth" d="M41 53q9 12 18 0z" fill="#e8476a"/></g>
+<g class="face f-cautious"><g fill="#172554" stroke="none"><circle cx="39" cy="45" r="6"/></g><circle cx="41" cy="43" r="2.2" fill="#fff" stroke="none"/><path d="M55 45q6-7 12 0"/><path d="M33 34q6-4 12-1M55 33q6-3 12 1"/><path class="mouth" d="M41 55q9 8 18 0"/></g>
+<g class="face f-celebrating"><path d="M33 46q6-9 12 0M55 46q6-9 12 0"/><path class="mouth" d="M39 52q11 15 22 0z" fill="#e8476a"/></g>
+</g>
+<g class="face f-cautious"><circle cx="87" cy="16" r="11" fill="#fff3c4" stroke="#ffb020" stroke-width="2.5"/><text x="87" y="21" font-size="13" text-anchor="middle">💡</text></g><ellipse class="talk" cx="50" cy="57" rx="7" ry="5.5" fill="#e8476a" stroke="#172554" stroke-width="2.5"/>
+<g class="gear" data-g="coat"><path d="M29 76q21-8 42 0l3 29H26z" fill="#fff" stroke="#64748b" stroke-width="2"/><path d="M40 73l10 16 10-16M50 89v16" fill="none" stroke="#64748b" stroke-width="2"/><circle cx="55" cy="94" r="1.8" fill="#2457e6"/><circle cx="55" cy="100" r="1.8" fill="#2457e6"/></g>
+<g class="gear" data-g="apron"><path d="M37 78h26l7 28H30z" fill="#34a873" stroke="#14684a" stroke-width="2"/><path d="M37 78l-4-6M63 78l4-6" stroke="#14684a" stroke-width="2.5"/><rect x="42" y="90" width="16" height="9" rx="3" fill="#8fe0bd"/></g>
+<g class="gear" data-g="goggles"><path d="M17 42h13M70 42h13M48 43h4" stroke="#0f766e" stroke-width="4"/><g fill="#7dd3fc55" stroke="#0f766e" stroke-width="3.5"><circle cx="39" cy="44" r="10"/><circle cx="61" cy="44" r="10"/></g></g>
+<g class="gear" data-g="shield"><path d="M23 33h54v24q-4 14-27 15-23-1-27-15z" fill="#bae6fd55" stroke="#38a3d8" stroke-width="2"/><rect x="20" y="26" width="60" height="8" rx="4" fill="#facc15" stroke="#a16207" stroke-width="1.5"/><path d="M30 40l8-3M30 47l14-6" stroke="#fff" stroke-width="2"/></g>
+<g class="gear" data-g="helmet"><path d="M22 28q2-23 28-23t28 23z" fill="#facc15" stroke="#a16207" stroke-width="2.5"/><rect x="16" y="26" width="68" height="6" rx="3" fill="#facc15" stroke="#a16207" stroke-width="2"/><path d="M50 6v20" stroke="#a16207" stroke-width="3"/></g>
+<g class="gear" data-g="headset"><path d="M16 46q-2 12 6 16l14 2" fill="none" stroke="#26324f" stroke-width="2.5"/><circle cx="37" cy="64" r="3.5" fill="#26324f"/><g fill="#26324f"><rect x="11" y="36" width="10" height="18" rx="4"/><rect x="79" y="36" width="10" height="18" rx="4"/></g></g>
+<g class="gear" data-g="muffs"><path d="M16 40q4-30 34-30t34 30" fill="none" stroke="#b91c1c" stroke-width="3.5"/><g fill="#ef4444" stroke="#991b1b" stroke-width="2"><rect x="8" y="34" width="14" height="23" rx="6"/><rect x="78" y="34" width="14" height="23" rx="6"/></g></g>
+<g class="gear" data-g="gloves"><g fill="#38bdf8" stroke="#0369a1" stroke-width="2"><g class="armDown"><circle cx="13" cy="96" r="7"/><circle cx="87" cy="96" r="7"/></g><g class="armUp"><circle cx="11" cy="56" r="7"/><circle cx="89" cy="56" r="7"/></g></g></g>
+<g class="gear" data-g="mitts"><g fill="#ef4444" stroke="#7f1d1d" stroke-width="2"><g class="armDown"><ellipse cx="13" cy="97" rx="9" ry="10"/><ellipse cx="87" cy="97" rx="9" ry="10"/></g><g class="armUp"><ellipse cx="11" cy="55" rx="9" ry="10"/><ellipse cx="89" cy="55" rx="9" ry="10"/></g></g></g>
+<g class="gear" data-g="insul"><g fill="#facc15" stroke="#854d0e" stroke-width="2"><g class="armDown"><circle cx="13" cy="96" r="8"/><circle cx="87" cy="96" r="8"/><path d="M8 88h10M82 88h10" stroke-width="4"/></g><g class="armUp"><circle cx="11" cy="56" r="8"/><circle cx="89" cy="56" r="8"/></g></g></g>
+<g class="gear" data-g="cyber"><path d="M50 74l15 5v10q-2 12-15 18-13-6-15-18V79z" fill="#2457e6" stroke="#172554" stroke-width="2"/><path d="M43 89l5 6 10-11" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></g>
+<g class="gear" data-g="magnifier"><path d="M87 92l-8-12" stroke="#7c4a1d" stroke-width="5" stroke-linecap="round"/><circle cx="74" cy="72" r="11" fill="#bae6fd88" stroke="#7c4a1d" stroke-width="3.5"/></g>
+</g></g></svg>`;
+function mood(m){document.querySelectorAll('.faeq').forEach(s=>s.dataset.mood=m)}
+function showSay(speakIt){
+  const [key,m]=run().say,text=key==='intro'?xt('intro'):xt('say.'+key);
+  $('say').textContent=text;mood(m);
+  if(speakIt)talk(text);
+}
+function say(key,m='curious'){run().say=[key,m];showSay(true)}
+
+/* ---------- progress ---------- */
+function complete(step){
+  const r=run();if(r.done[step])return;r.done[step]=true;sfx('chime');
+  const f=$('faeqBig');f.classList.remove('swoop');void f.offsetWidth;f.classList.add('swoop');setTimeout(()=>f.classList.remove('swoop'),1100);renderSteps();view.sync();
+  if(exp.steps.every(s=>r.done[s])&&!r.finished){
+    r.finished=true;const k=lab.id+'.'+exp.id;if(!S.badges.includes(k))S.badges.push(k);save();
+    setTimeout(()=>{if(S.runs[k]===r&&run()===r)celebrate()},1600);renderBadgeCount();
+  }
+}
+function renderSteps(){
+  const r=run(),n=exp.steps.length,d=exp.steps.filter(s=>r.done[s]).length,cur=curStep();
+  $('steps').replaceChildren(...exp.steps.map((s,i)=>el('li',{class:r.done[s]?'ok':s===cur?'cur':''},el('i',{},r.done[s]?'✓':String(i+1)),el('span',{},xt('s.'+s)))));
+  const tr=$('track');
+  if(tr.dataset.k!==exp.id){tr.dataset.k=exp.id;tr.replaceChildren(el('div',{class:'rail'}),el('div',{class:'fill'}),...exp.steps.map((s,i)=>{const x=el('div',{class:'dot'});x.style.insetInlineStart=(i+1)/n*100+'%';return x}),el('div',{id:'walker',innerHTML:FAEQ}));mood(r.say[1])}
+  tr.querySelector('.fill').style.width=d/n*100+'%';
+  $('stepNow').textContent=cur?t('stepWord')+' '+(d+1)+' / '+n+' : '+xt('s.'+cur):'🎉 '+t('allDone');
+  tr.querySelectorAll('.dot').forEach((x,i)=>x.classList.toggle('ok',!!r.done[exp.steps[i]]));
+  tr.querySelector('#walker').style.insetInlineStart=d/n*100+'%';
+  $('flight').style.marginTop=Math.round(d/n*16)+'px'; /* he flies lower as the experiment advances */
+  tr.setAttribute('role','progressbar');tr.setAttribute('aria-valuenow',d);tr.setAttribute('aria-valuemax',n);
+}
+function renderBadgeCount(){$('badgeCount').textContent='🏅 '+t('badges')+S.badges.length}
+function closeBadge(){$('badge').hidden=true}
+function celebrate(){
+  sfx('win');say('done','celebrating');
+  const i=lab.experiments.indexOf(exp),ids=PLANNED.map(p=>p.id),nl=i===lab.experiments.length-1?labs[ids[(ids.indexOf(lab.id)+1)%ids.length]]:lab,nx=nl.experiments[(i+1)%lab.experiments.length];
+  const again=el('button',{type:'button',onclick:reset},t('again')),close=el('button',{type:'button',onclick:closeBadge},t('close')),
+    next=el('button',{type:'button',class:'primary',onclick:()=>{S.exp[nl.id]=nx.id;openLab(nl.id)}},t('next'));
+  $('badgeCard').replaceChildren(el('div',{class:'medal'},'🏅'),el('h2',{id:'badgeH'},t('well')+' '+xt('badge')),el('h3',{},t('learned')),
+    el('ul',{},...xt('learn').map(x=>el('li',{},x))),el('div',{class:'actions'},again,next,close));
+  $('badge').hidden=false;next.focus();
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches)for(let k=0;k<60;k++){const c=el('div',{class:'confetti'});c.style.cssText=`left:${Math.random()*100}vw;background:hsl(${Math.random()*360} 85% 58%);animation-delay:${Math.random()*.8}s`;document.body.append(c);setTimeout(()=>c.remove(),3600)}
+}
+
+/* ---------- controls toolkit given to experiments ---------- */
+function addTool(id,icon,label,onUse){
+  let grid=$('tools').querySelector('.tool-grid');
+  if(!grid){grid=el('div',{class:'tool-grid'});$('tools').append(grid,el('p',{class:'hint'},t('dragHint')))}
+  const b=el('button',{type:'button',class:'tool','data-id':id},el('span',{class:'ico'},icon),el('span',{},label));
+  let ghost=null,start=null,dragged=false;
+  b.addEventListener('pointerdown',e=>{if(b.disabled)return;start=[e.clientX,e.clientY];dragged=false;try{b.setPointerCapture(e.pointerId)}catch(_){}});
+  b.addEventListener('pointermove',e=>{if(!start)return;if(!ghost&&Math.hypot(e.clientX-start[0],e.clientY-start[1])>9){ghost=el('div',{class:'ghost'},icon);document.body.append(ghost);dragged=true}
+    if(ghost){ghost.style.left=e.clientX+'px';ghost.style.top=e.clientY+'px';$('stageWrap').classList.toggle('over',overStage(e))}});
+  const end=(e,drop)=>{if(ghost){ghost.remove();ghost=null;if(drop&&overStage(e))onUse()}start=null;$('stageWrap').classList.remove('over')};
+  b.addEventListener('pointerup',e=>end(e,true));b.addEventListener('pointercancel',e=>end(e,false));
+  b.addEventListener('click',e=>{if(dragged&&e.detail){dragged=false;return}onUse()});
+  grid.append(b);tools[id]=b;return b;
+}
+const overStage=e=>{const r=$('stageWrap').getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom};
+function addSlider(id,label,min,max,value,fmt,onInput){
+  const out=el('span',{},fmt(value)),input=el('input',{type:'range',min,max,step:1,id:'sl-'+id});input.value=value;
+  input.addEventListener('input',()=>{out.textContent=fmt(+input.value);onInput(+input.value)});
+  const box=el('div',{class:'ctl'},el('label',{htmlFor:'sl-'+id},el('span',{},label),out),input);$('tools').append(box);ctls[id]=box;return input;
+}
+function readouts(list){ /* [[label,value]] ; rebuilt only on change */
+  const sig=JSON.stringify(list);if($('reads').dataset.sig===sig)return;$('reads').dataset.sig=sig;
+  $('reads').replaceChildren(...list.map(([l,v])=>el('div',{class:'read'},el('b',/^-?[\d.]+ ?(V|Ω|mA)$/.test(v)?{dir:'ltr',style:'text-align:start;direction:ltr'+(S.lang==='ar'?';text-align:right':'')}:{},String(v)),el('span',{},l))));
+}
+/* point at the next control */
+function point(id){Object.entries(tools).forEach(([k,b])=>b.classList.toggle('next',k===id));Object.entries(ctls).forEach(([k,b])=>b.classList.toggle('next',k===id))}
+
+/* ---------- routing / rendering ---------- */
+function mountExp(speakIt){
+  closeBadge();tools={};ctls={};$('tools').replaceChildren();$('overlay').replaceChildren();$('reads').dataset.sig='';$('track').dataset.k='';
+  const r=run();
+  view=exp.mount({data:r.data,done:r.done,t:xt,say,sfx,complete,addTool,addSlider,readouts,point,tools,step:curStep,sync:()=>view.sync(),overlay:$('overlay'),addNode:n=>$('tools').append(n)});
+  $('expTitle').textContent=exp.icon+' '+xt('title');$('safety').textContent='⚠️ '+xt('safety');
+  $('stage').setAttribute('aria-label',xt('title'));
+  renderSteps();renderBadgeCount();view.sync();dress();showSay(speakIt);
+}
+function renderChrome(){
+  document.documentElement.lang=S.lang;document.documentElement.dir=S.lang==='ar'?'rtl':'ltr';
+  $('brand').textContent=t('brand');$('resetBtn').textContent=t('reset');$('faeqName').textContent=t('faeq');$('replayBtn').textContent=t('replay');
+  $('toolsTitle').textContent=t('tools');$('stepsTitle').textContent=t('steps');$('readTitle').textContent=t('more');
+  chromeVoice();renderVoicePanel();
+  $('menuTitle').textContent=t('menu');$('voiceTitle').textContent=t('voiceSet');$('menuBtn').setAttribute('aria-label',t('menu'));$('closeMenu').setAttribute('aria-label',t('close'));
+  $('soundSel').setAttribute('aria-label',t('sound'));$('soundSel').replaceChildren(...['classic','soft','mute'].map(v=>el('option',{value:v},t(v))));$('soundSel').value=S.sound;$('langSel').value=S.lang;
+  const wasOpen=$('menu').querySelector('details[open]')?.dataset.lab;
+  $('menu').replaceChildren(...PLANNED.filter(p=>labs[p.id]).map(p=>{const L=labs[p.id];
+    const head=el('summary',{class:'tab','aria-current':String(p.id===S.lab)},el('span',{},p.icon+' '+p.name[S.lang]));head.style.setProperty('--lab',p.color);
+    const box=el('details',{'data-lab':p.id,open:wasOpen===p.id,ontoggle:e=>{if(e.target.open)$('menu').querySelectorAll('details').forEach(o=>{if(o!==e.target)o.open=false})}},head,
+      ...L.experiments.map(x=>el('button',{type:'button',class:'pill','data-exp':x.id,'aria-selected':String(p.id===S.lab&&x===exp),onclick:()=>{S.exp[p.id]=x.id;openLab(p.id);setMenu(false)}},x.icon+' '+L.i18n[S.lang][x.id+'.title']+(S.badges.includes(p.id+'.'+x.id)?' 🏅':''))));
+    return box}));
+}
+function setMenu(open){
+  if(open)$('drawer').querySelectorAll('details').forEach(d=>d.open=false);
+  $('drawer').classList.toggle('open',open);$('drawer').inert=!open;$('backdrop').hidden=!open;$('menuBtn').setAttribute('aria-expanded',open);
+  if(open)setTimeout(()=>$('closeMenu').focus(),60);else if($('drawer').contains(document.activeElement))$('menuBtn').focus();
+}
+function openExp(id){exp=lab.experiments.find(x=>x.id===id)||lab.experiments[0];S.exp[lab.id]=exp.id;window.speechSynthesis?.cancel();renderChrome();mountExp(true)}
+function openLab(id){lab=labs[id];S.lab=id;openExp(S.exp[id])}
+function reset(){delete S.runs[lab.id+'.'+exp.id];sfx('click');mountExp(true)}
+
+function boot(saved){
+  try{Object.assign(S,JSON.parse(localStorage.getItem('faeq.v1'))||{})}catch(e){}
+  if(saved&&saved.v===2)S=saved;else if(saved&&saved.v===1)S={...saved,v:2,runs:{}};
+  if(!labs[S.lab])S.lab=Object.keys(labs)[0];
+  S.style??='friendly';S.speed??=1;S.voiceName??={};if(!S.talks){S.talks=true;S.voice=true}
+  $('faeqBig').innerHTML=FAEQ;
+  $('resetBtn').onclick=reset;
+  const fitHeader=()=>document.documentElement.style.setProperty('--hh',document.querySelector('header').offsetHeight+'px');
+  new ResizeObserver(fitHeader).observe(document.querySelector('header'));fitHeader();
+  addEventListener('pointerdown',e=>{if(!$('more').contains(e.target))$('more').open=false});
+  $('menuBtn').onclick=()=>setMenu(true);$('closeMenu').onclick=$('backdrop').onclick=()=>setMenu(false);
+  window.speechSynthesis?.addEventListener?.('voiceschanged',renderVoicePanel);
+  $('faeqBig').onclick=()=>$('replayBtn').click();
+  $('soundSel').onchange=e=>{S.sound=e.target.value;save();sfx('chime')};
+  $('voiceBtn').onclick=()=>{S.voice=!S.voice;save();renderChrome();if(S.voice)showSay(true);else{window.speechSynthesis?.cancel();mouth(false)}};
+  $('langSel').onchange=e=>{S.lang=e.target.value;save();renderChrome();mountExp(true)};
+  $('replayBtn').onclick=()=>{const was=S.voice;S.voice=true;showSay(true);S.voice=was};
+  addEventListener('keydown',e=>{if(e.key==='Escape'){closeBadge();setMenu(false)}});
+  lab=labs[S.lab];exp=lab.experiments.find(x=>x.id===S.exp[S.lab])||lab.experiments[0];renderChrome();mountExp(false);
+  const g=$('stage').getContext('2d');
+  let last=performance.now();
+  const frame=now=>{const dt=Math.min(.05,(now-last)/1000);last=now;g.clearRect(0,0,600,440);g.save();requestAnimationFrame(frame);view.draw(g,dt,now/1000);g.restore()};
+  requestAnimationFrame(frame);
+  window.claude?.hot?.snapshot(()=>S);
+}
+
+/* ---------- shared canvas helpers ---------- */
+const Draw={
+  rr(g,x,y,w,h,r,fill,stroke,lw=4){g.beginPath();g.roundRect(x,y,w,h,r);if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=lw;g.stroke()}},
+  circle(g,x,y,r,fill,stroke,lw=2){g.beginPath();g.arc(x,y,Math.max(0,r),0,7);if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=lw;g.stroke()}},
+  text(g,s,x,y,size=18,color='#172554',align='center'){g.fillStyle=color;g.font=`700 ${size}px "Baloo Bhaijaan 2",Tajawal,sans-serif`;g.textAlign=align;g.textBaseline='middle';g.direction=/[\u0600-\u06FF]/.test(s)?'rtl':'ltr';g.fillText(s,x,y)},
+  /* tipping container + stream; p goes 0..1 */
+  pour(g,p,icon,color,x,fromY,toY){
+    if(p<=0||p>=1)return;
+    g.save();g.translate(x+55,fromY);g.rotate(-Math.min(1,p*4)*.9);g.font='58px serif';g.textAlign='center';g.textBaseline='middle';g.fillText(icon,0,0);g.restore();
+    if(p>.2){g.strokeStyle=color;g.lineWidth=10;g.lineCap='round';g.setLineDash([16,8]);g.lineDashOffset=-p*260;g.beginPath();g.moveTo(x+30,fromY+8);g.quadraticCurveTo(x,fromY+14,x,toY);g.stroke();g.setLineDash([])}
+  }
+};
+
+window.Faeq={registerLab(l){labs[l.id]=l},Draw,sfx};
+addEventListener('DOMContentLoaded',()=>{const h=window.claude?.hot;h?.ready?h.ready(boot):boot(h?.data)});
+})();
+</script>
+
+<!-- ===================== LAB 1: SCIENCE & REACTIONS ===================== -->
+<script>
+(function(){
+"use strict";
+const {Draw:D,sfx}=window.Faeq;
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const lerp=(a,b,p)=>a+(b-a)*p;
+
+/* ---------- 1. Volcano ---------- */
+const volcano={
+  id:'volcano',icon:'🌋',steps:['soda','soap','color','stir','vinegar','watch'],
+  data:()=>({temp:22,color:null,foam:0,erupt:0}),
+  mount(c){
+    const d=c.data;let pour=null,stirT=0,bubbles=[],blobs=[],fizzAt=0;
+    const COL={red:'#ff5a5f',green:'#34c77b',purple:'#9b6bff'};
+    const busy=()=>pour||stirT>0;
+    const need=(...s)=>{const m=s.find(x=>!c.done[x]);if(m){c.say('need_'+m,'cautious');c.sfx('click');return true}return false};
+    const start=(kind,icon,col)=>{pour={kind,icon,col,p:0};c.sfx(kind==='soda'?'stir':'pour');c.sync()};
+    const locked=()=>{if(c.done.vinegar){c.say('locked','cautious');return true}return busy()};
+    c.addTool('soda','🥄',c.t('t.soda'),()=>{if(locked()||c.done.soda)return;start('soda','🥄','#f4f4f4');c.say('soda','curious')});
+    c.addTool('soap','🧴',c.t('t.soap'),()=>{if(locked()||c.done.soap||need('soda'))return;start('soap','🧴','#7fd4ff');c.say('soap','curious')});
+    ['red','green','purple'].forEach(k=>c.addTool(k,{red:'🔴',green:'🟢',purple:'🟣'}[k],c.t('t.'+k),()=>{if(locked()||need('soda','soap'))return;d.color=k;start('color','💧',COL[k]);c.say('color','excited')}));
+    c.addTool('stir','🥢',c.t('t.stir'),()=>{if(locked()||need('soda','soap','color'))return;stirT=1.6;c.sfx('stir');c.say('stir','curious');c.sync()});
+    c.addTool('vinegar','🍶',c.t('t.vinegar'),()=>{if(locked()||need('soda','soap','color','stir'))return;start('vinegar','🍶','#f3d27a');c.say('vinegar','excited')});
+    const sl=c.addSlider('warm',c.t('t.warm'),22,40,d.temp,v=>v+'°',v=>{const hot=v>30,was=d.temp>30;d.temp=v;if(hot!==was)c.say(hot?'warm':'room',hot?'cautious':'curious');c.sync()});
+    const tri=(g,x)=>{g.beginPath();g.moveTo(262,190);g.lineTo(338,190);g.lineTo(470,372);g.lineTo(130,372);g.closePath()};
+    return{
+      sync(){
+        ['soda','soap','stir','vinegar'].forEach(k=>c.tools[k].classList.toggle('done',!!c.done[k]));
+        ['red','green','purple'].forEach(k=>c.tools[k].classList.toggle('done',d.color===k&&!!c.done.color));
+        sl.disabled=!!c.done.vinegar;
+        const s=c.step();c.point(busy()?null:s==='color'?'red':s==='watch'?null:s);
+        const power=1+(d.temp-22)/36;
+        c.readouts([[c.t('r.soda'),c.done.soda?'5 '+c.t('u.g'):'0'],[c.t('r.vinegar'),c.done.vinegar?'100 '+c.t('u.ml'):'0'],[c.t('r.temp'),d.temp+'°C'],
+          [c.t('r.gas'),(1.4*d.erupt).toFixed(1)+' '+c.t('u.l')],[c.t('r.speed'),c.t(power>1.2?'v.fast':'v.normal')]]);
+      },
+      draw(g,dt,time){
+        if(pour){pour.p+=dt/1.3;if(pour.p>=1){const k=pour.kind;pour=null;c.complete(k);if(k==='vinegar'){c.sfx('fizz');c.say('erupting','excited')}c.sync()}}
+        if(stirT>0){stirT-=dt;if(stirT<=0){c.complete('stir');c.say('stirred','curious');c.sync()}}
+        const power=1+(d.temp-22)/36;
+        if(c.done.vinegar&&d.erupt<1){
+          const before=Math.floor(d.erupt*10);d.erupt=Math.min(1,d.erupt+dt*power/6);d.foam=Math.min(1,d.erupt*1.5);
+          if(Math.floor(d.erupt*10)!==before)c.sync();
+          if(Math.random()<.85*power)blobs.push({x:rnd(275,325),y:188,vx:rnd(-90,90)*power,vy:rnd(-230,-90)*power,r:rnd(6,15),life:rnd(1,2)});
+          if((fizzAt-=dt)<=0){fizzAt=.18;c.sfx('bubble')}
+          if(d.erupt>=1){c.complete('watch');c.sync()}
+        }
+        /* tray + mountain */
+        D.rr(g,90,368,420,22,11,'#8fd0f5','#4aa3d8');
+        tri(g);const m=g.createLinearGradient(0,190,0,372);m.addColorStop(0,'#c98a5a');m.addColorStop(1,'#8a5a3b');g.fillStyle=m;g.fill();g.strokeStyle='#6d442b';g.lineWidth=4;g.stroke();
+        /* cut-away bottle inside the mountain */
+        D.rr(g,250,230,100,128,22,'#eaf7ff','#4a78b8');D.rr(g,276,188,48,50,6,'#eaf7ff','#4a78b8');g.fillStyle='#eaf7ff';g.fillRect(279,226,42,18);
+        g.save();g.beginPath();g.roundRect(253,233,94,122,20);g.rect(279,190,42,50);g.clip();
+        const col=COL[d.color]||'#cfefff';
+        if(c.done.soda){g.fillStyle=c.done.color?col:'#fff';g.beginPath();g.moveTo(250,356);g.quadraticCurveTo(300,c.done.stir?340:300,350,356);g.fill();if(!c.done.color){g.strokeStyle='#b9c6d8';g.lineWidth=2;g.stroke()}}
+        if(c.done.soap&&!c.done.vinegar){g.fillStyle=c.done.color?col:'#a9e2ff';g.globalAlpha=.8;g.fillRect(250,336,100,22);g.globalAlpha=1}
+        if(c.done.vinegar){const top=lerp(325,190,d.foam);g.fillStyle=col;g.fillRect(250,top,100,360-top);
+          if(Math.random()<.5)bubbles.push({x:rnd(258,342),y:352,r:rnd(3,8)});
+          bubbles=bubbles.filter(b=>{b.y-=90*dt*power;D.circle(g,b.x+Math.sin(time*6+b.y/15)*3,b.y,b.r,'#ffffffaa','#fff');return b.y>top})}
+        else if(pour&&pour.kind==='vinegar'){g.fillStyle='#f3d27a99';g.fillRect(250,356-pour.p*45,100,45*pour.p)}
+        g.restore();
+        if(stirT>0){const x=300+Math.sin(time*13)*16;g.strokeStyle='#b7793e';g.lineWidth=8;g.lineCap='round';g.beginPath();g.moveTo(x+40,90);g.lineTo(x,345);g.stroke()}
+        /* overflowing foam */
+        if(d.foam>.6){const f=(d.foam-.6)/.4;g.fillStyle=col;
+          [[-1,0],[1,0],[0,1]].forEach(([s,z],i)=>{for(let k=0;k<=12*f;k++){const y=195+k*13,x=300+s*(24+k*9.6)+Math.sin(k*2+i)*6+(z?Math.sin(k)*18:0);if(!z||k<8){D.circle(g,x,y,17-k*.4,col);D.circle(g,x-4,y-5,4,'#ffffffbb')}}});
+          for(let i=0;i<7;i++)D.circle(g,270+i*10,192-(i%2)*9-d.foam*8,14,col)}
+        blobs=blobs.filter(b=>{b.life-=dt;b.vy+=320*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;D.circle(g,b.x,b.y,b.r,col);D.circle(g,b.x-b.r*.3,b.y-b.r*.3,b.r*.3,'#ffffffcc');return b.life>0&&b.y<372});
+        if(pour)D.pour(g,pour.p,pour.icon,pour.col,300,95,190);
+        if(d.temp>30&&!c.done.vinegar){D.rr(g,200,356,200,26,13,'#ffd9b0aa','#e8893b',3);D.text(g,'♨️ '+d.temp+'°C',300,370,17)}
+        if(c.done.vinegar){D.text(g,'CO₂',300+Math.sin(time*2)*60,60+Math.sin(time*3)*10,24,'#5b6b8c')}
+        D.text(g,c.t('eq'),300,414,15,'#5a3b16');
+      }
+    };
+  }
+};
+
+/* ---------- 2. Density tower ---------- */
+const LIQ={syrup:{col:'#c9751f',rho:1.37,icon:'🍯',vol:75},water:{col:'#8fd3ff',rho:1.0,icon:'💧',vol:85},oil:{col:'#ffe25c',rho:.92,icon:'🫒',vol:70}};
+const density={
+  id:'density',icon:'🧪',steps:['syrup','water','oil','dye','stir','settle','soap','shake'],
+  data:()=>({order:[],mixed:false,emulsion:false,rest:0}),
+  mount(c){
+    const d=c.data;let pour=null,anim=0,animKind=null,drop=null;
+    const busy=()=>pour||anim>0||drop||(c.done.stir&&!c.done.settle);
+    const drops=Array.from({length:70},()=>({x:rnd(0,1),y:rnd(0,1),r:rnd(5,13),p:rnd(0,7)}));
+    const need=(...s)=>{const m=s.find(x=>!c.done[x]);if(m){c.say('need_'+m,'cautious');c.sfx('click');return true}return false};
+    Object.keys(LIQ).forEach(k=>c.addTool(k,LIQ[k].icon,c.t('t.'+k),()=>{if(busy())return;if(c.done[k]){c.say('already','curious');return}pour={k,p:0};c.sfx('pour');c.say(k,'curious');c.sync()}));
+    c.addTool('dye','🎨',c.t('t.dye'),()=>{if(busy()||c.done.dye||need('syrup','water','oil'))return;drop={y:60};c.say('dye','excited');c.sync()});
+    c.addTool('stir','🥢',c.t('t.stir'),()=>{if(busy()||need('syrup','water','oil','dye'))return;
+      if(!c.done.stir){anim=2;animKind='stir';c.say('stir','excited')}
+      else if(c.done.soap&&!c.done.shake){anim=2.4;animKind='shake';c.say('shaking','excited')}
+      else{c.say(c.done.shake?'already':'need_soap','curious');return}
+      c.sfx('stir');c.sync()});
+    c.addTool('soap','🧴',c.t('t.soap'),()=>{if(busy()||c.done.soap||need('settle'))return;c.sfx('drop');c.complete('soap');c.say('soap','curious');c.sync()});
+    const H=1.2,BOTTOM=372;
+    return{
+      sync(){
+        ['syrup','water','oil','dye','soap'].forEach(k=>c.tools[k].classList.toggle('done',!!c.done[k]));
+        c.tools.stir.classList.toggle('done',!!c.done.shake);
+        const s=c.step();c.point(busy()?null:s==='shake'?'stir':s==='settle'?null:s);
+        c.readouts([[c.t('r.syrup'),'1.37'],[c.t('r.water'),'1.00'],[c.t('r.oil'),'0.92'],
+          [c.t('r.state'),c.t(d.emulsion?'v.emulsion':d.mixed?'v.separated':d.order.length?'v.layers':'v.empty')]]);
+      },
+      draw(g,dt,time){
+        if(pour){pour.p+=dt/1.5;if(pour.p>=1){const k=pour.k;pour=null;d.order.push(k);c.complete(k);
+          if(d.order.length===3&&!c.done.dye){c.say('three','celebrating')}c.sync()}}
+        if(drop){drop.y+=130*dt;const waterTop=BOTTOM-(LIQ.syrup.vol+LIQ.water.vol)*H;if(drop.y>=waterTop){drop=null;c.sfx('drop');c.complete('dye');c.say('dyed','excited');c.sync()}}
+        if(anim>0){anim-=dt;if(anim<=0){if(animKind==='stir'){d.mixed=true;c.complete('stir');c.say('separating','curious')}else{d.emulsion=true;c.complete('shake');c.say('emulsion','excited')}c.sync()}}
+        if(c.done.stir&&!c.done.settle){d.rest=Math.min(1,d.rest+dt/6);if(d.rest>=1){c.complete('settle');c.say('settled','celebrating');c.sync()}}
+        /* glass */
+        const x=215,w=170;
+        g.save();g.beginPath();g.roundRect(x,75,w,BOTTOM-75,[4,4,30,30]);g.fillStyle='#ffffffaa';g.fill();g.clip();
+        const water=c.done.dye?'#ff6fae':LIQ.water.col;
+        const fill=(col,y,h)=>{g.fillStyle=col;g.beginPath();g.moveTo(x,y);for(let i=0;i<=w;i+=10)g.lineTo(x+i,y+Math.sin(time*2+i/22)*(anim>0?7:1.8));g.lineTo(x+w,y+h+3);g.lineTo(x,y+h+3);g.fill()};
+        const syr=LIQ.syrup.vol*H,wat=LIQ.water.vol*H,oil=LIQ.oil.vol*H;
+        if(!d.mixed){
+          /* layers sort by density whatever the pouring order */
+          const items=[...d.order,...(pour?[pour.k]:[])].sort((a,b)=>LIQ[b].rho-LIQ[a].rho);let y=BOTTOM;
+          items.forEach(k=>{const h=LIQ[k].vol*H*(pour&&pour.k===k?pour.p:1);y-=h;fill(k==='water'?water:LIQ[k].col,y,h)});
+          if(anim>0){drops.forEach((o,i)=>D.circle(g,x+((o.x+Math.sin(time*5+i)*.2+1)%1)*w,BOTTOM-((o.y+time*.7)%1)*(syr+wat+oil),o.r,[LIQ.syrup.col,water,LIQ.oil.col][i%3]))}
+        }else if(!d.emulsion){
+          /* water + syrup stay mixed; oil floats back up */
+          const rest=c.done.settle?1:d.rest,sweet='#e0788c';
+          fill(sweet,BOTTOM-(syr+wat),syr+wat);fill(LIQ.oil.col,BOTTOM-syr-wat-oil*rest,oil*rest);
+          const n=Math.round(70*(1-rest));
+          for(let i=0;i<n;i++){const o=drops[i],y=BOTTOM-10-((o.y+time*.12+i*.013)%1)*(syr+wat-10);D.circle(g,x+o.x*w,y,o.r,LIQ.oil.col,'#d9b521')}
+          if(anim>0)drops.forEach((o,i)=>D.circle(g,x+((o.x+Math.sin(time*6+i)*.3+1)%1)*w,BOTTOM-((o.y+time*.8)%1)*(syr+wat+oil),o.r,i%2?LIQ.oil.col:sweet,'#ffffff66'));
+        }else{
+          fill('#efa985',BOTTOM-(syr+wat+oil),syr+wat+oil);
+          drops.concat(drops).forEach((o,i)=>D.circle(g,x+((o.x+i*.371)%1)*w+Math.sin(time*2+o.p)*2,BOTTOM-((o.y+i*.139)%1)*(syr+wat+oil-12)-6,o.r*.5,'#fff2a8','#ffffffaa'));
+        }
+        if(drop)D.circle(g,300,drop.y,9,'#e0207a');
+        if(anim>0){const sx=300+Math.sin(time*13)*45;g.strokeStyle='#b7793e';g.lineWidth=9;g.lineCap='round';g.beginPath();g.moveTo(sx+30,40);g.lineTo(sx,355);g.stroke()}
+        g.restore();
+        g.strokeStyle='#4a78b8';g.lineWidth=5;g.beginPath();g.roundRect(x,75,w,BOTTOM-75,[4,4,30,30]);g.stroke();
+        g.fillStyle='#ffffff88';g.fillRect(x+14,95,9,240);
+        /* layer labels */
+        const label=(k,y)=>{D.rr(g,410,y-16,150,32,16,'#fff','#cfe0f5',3);D.text(g,c.t('t.'+k),485,y+2,16)};
+        if(!d.mixed){let y=BOTTOM;[...d.order].sort((a,b)=>LIQ[b].rho-LIQ[a].rho).forEach(k=>{const h=LIQ[k].vol*H;label(k,y-h/2);y-=h})}
+        else if(d.emulsion)label('emul',BOTTOM-140);
+        else if(c.done.settle){label('oil',BOTTOM-syr-wat-oil/2);label('sweet',BOTTOM-(syr+wat)/2)}
+        if(pour)D.pour(g,pour.p,LIQ[pour.k].icon,LIQ[pour.k].col,300,55,BOTTOM-90);
+        if(c.done.stir&&!c.done.settle){D.text(g,'⏳ '+Math.ceil(6*(1-d.rest)),110,200,30)}
+      }
+    };
+  }
+};
+
+/* ---------- 3. Heat & phase change ---------- */
+const phase={
+  id:'phase',icon:'🧊',steps:['ice','heat','melt','boil','off','lid'],
+  data:()=>({temp:-10,melt:0,boilT:0,steam:0,power:0,lid:false,drops:0,hist:[-10],clock:0}),
+  mount(c){
+    const d=c.data;let bubbleAt=0,syncAt=0,puffs=[];
+    const P=Array.from({length:42},(_,i)=>({i,x:rnd(0,1),y:rnd(0,1),a:rnd(0,7)}));
+    c.addTool('ice','🧊',c.t('t.ice'),()=>{if(c.done.ice){c.say('already','curious');return}c.sfx('pop');c.complete('ice');c.say('ice','curious');c.sync()});
+    c.addTool('lid','🥣',c.t('t.lid'),()=>{if(d.lid)return;if(!c.done.off){c.say(d.power?'lidHot':'lidEarly','cautious');c.sfx('alert');return}d.lid=true;c.sfx('click');c.complete('lid');c.say('lid','excited');c.sync()});
+    const names=['off','low','mid','high'];
+    const sl=c.addSlider('burner',c.t('t.burner'),0,3,d.power,v=>c.t('v.'+names[v]),v=>{
+      if(!c.done.ice&&v>0){sl.value=0;sl.dispatchEvent(new Event('input'));c.say('need_ice','cautious');return}
+      const was=d.power;d.power=v;c.sfx('click');
+      if(v>0&&!c.done.heat){c.complete('heat');c.say('heat','curious')}
+      else if(v===3)c.say('high','cautious');
+      if(v===0&&was>0){if(c.done.boil&&!c.done.off){c.complete('off');c.say('off','curious')}else if(!c.done.boil)c.say('keep','curious')}
+      c.sync()});
+    const stateKey=()=>!c.done.ice?'v.empty':d.temp>=100?'v.boiling':d.melt>=1?'v.liquid':d.temp>=0&&d.melt>0?'v.melting':'v.solid';
+    return{
+      sync(){
+        c.tools.ice.classList.toggle('done',!!c.done.ice);c.tools.lid.classList.toggle('done',!!d.lid);
+        const s=c.step();
+        c.point(s==='ice'?'ice':s==='heat'?'burner':s==='off'?'burner':s==='lid'?'lid':(s==='melt'||s==='boil')&&!d.power?'burner':null);
+        c.readouts([[c.t('r.temp'),'\u2066'+Math.round(d.temp)+'°C\u2069'],[c.t('r.state'),c.t(stateKey())],[c.t('r.melt'),Math.round(d.melt*100)+'%'],[c.t('r.steam'),Math.round(d.steam*100)+'%']]);
+      },
+      draw(g,dt,time){
+        if(c.done.ice){
+          const q=d.power*dt*(d.lid?0:1);
+          if(d.power){
+            if(d.temp<0)d.temp=Math.min(0,d.temp+q*2);
+            else if(d.melt<1){d.melt=Math.min(1,d.melt+q/11);if(d.melt>=1){c.complete('melt');c.say('melted','excited')}}
+            else if(d.temp<100)d.temp=Math.min(100,d.temp+q*6);
+            else{if(!c.done.boil){c.complete('boil');c.say('boil','cautious');c.sfx('alert')}d.boilT+=q;d.steam=Math.min(.6,d.boilT/40)}
+          }else if(d.melt>=1&&d.temp>25)d.temp-=dt*1.5;
+          d.clock+=dt;if(d.clock>=.5&&(d.power||d.temp>25)){d.clock=0;d.hist.push(Math.round(d.temp));if(d.hist.length>90)d.hist.shift()}
+          if((syncAt-=dt)<=0){syncAt=.25;c.sync()}
+        }
+        const boiling=d.temp>=99.9&&d.power>0;
+        /* burner */
+        D.rr(g,150,352,230,34,12,'#6b7a99','#3f4c68');
+        if(d.power)for(let i=0;i<7;i++){const x=185+i*27,h=(10+d.power*7)*(1+Math.sin(time*14+i*2)*.2);g.fillStyle='#ff7a1a';g.beginPath();g.moveTo(x-10,352);g.quadraticCurveTo(x,352-h*2,x+10,352);g.fill();g.fillStyle='#4aa8ff';g.beginPath();g.moveTo(x-5,352);g.quadraticCurveTo(x,352-h,x+5,352);g.fill()}
+        /* beaker */
+        const bx=170,bw=190,top=150,bot=320;
+        D.rr(g,bx,top,bw,bot-top,[2,2,22,22],'#ffffffaa');
+        const level=bot-95*(c.done.ice?Math.max(.0,d.melt)*(1-d.steam*.6):0);
+        if(d.melt>0){g.fillStyle='#8fd3ffcc';g.beginPath();g.roundRect(bx+3,level,bw-6,bot-level-3,[0,0,20,20]);g.fill()}
+        if(c.done.ice&&d.melt<1){const s=44*(1-d.melt*.75);[[205,300],[262,296],[322,300],[232,262],[294,258]].forEach(([x,y],i)=>{const yy=y+d.melt*(14)+(d.melt>.1?Math.sin(time*2+i)*3:0);g.save();g.translate(x,Math.min(yy,bot-s/2-3));g.rotate((i-2)*.13);D.rr(g,-s/2,-s/2,s,s,8,'#d8f3ffee','#6cc3ee',3);g.fillStyle='#fff';g.fillRect(-s/2+6,-s/2+6,s*.25,5);g.restore()})}
+        if(boiling){for(let i=0;i<14;i++){const y=bot-8-((time*(1.1+i%3*.3)+i*.23)%1)*(bot-level-8);D.circle(g,bx+20+(i*37)%(bw-40),y,3+i%4*1.6,'#fff9','#fff')}if((bubbleAt-=dt)<=0){bubbleAt=.14;c.sfx('bubble')}}
+        g.strokeStyle='#4a78b8';g.lineWidth=5;g.beginPath();g.moveTo(bx,top);g.lineTo(bx,bot-22);g.quadraticCurveTo(bx,bot,bx+22,bot);g.lineTo(bx+bw-22,bot);g.quadraticCurveTo(bx+bw,bot,bx+bw,bot-22);g.lineTo(bx+bw,top);g.stroke();
+        g.strokeStyle='#3f4c68';g.lineWidth=6;g.beginPath();g.moveTo(155,326);g.lineTo(375,326);g.stroke();
+        /* steam */
+        if((boiling||(d.temp>75&&d.melt>=1&&!d.lid))&&Math.random()<(boiling?.35:.05))puffs.push({x:rnd(195,335),y:level-10,r:8,life:1.8});
+        puffs=puffs.filter(p=>{p.life-=dt;p.y-=55*dt;p.r+=9*dt;if(d.lid&&p.y<top+8){return false}D.circle(g,p.x+Math.sin(time*3+p.y/20)*6,p.y,p.r,`rgba(160,185,215,${Math.max(0,p.life/3)})`);return p.life>0});
+        if(d.lid){D.rr(g,160,top-30,210,28,[30,30,6,6],'#bfe6ff','#3b82c4');D.text(g,'❄️',265,top-17,18);
+          d.drops=Math.min(9,d.drops+dt*1.6);for(let i=0;i<Math.floor(d.drops);i++){const x=185+i*20;D.circle(g,x,top+5+((i%3===0)?((time*40+i*30)%90):2),5,'#4ab6f5','#fff')}}
+        /* thermometer */
+        const ty=y=>318-(y+20)/130*240;
+        D.rr(g,56,62,30,270,15,'#fff','#4a78b8');g.fillStyle='#e8344e';g.fillRect(65,ty(d.temp),12,322-ty(d.temp));D.circle(g,71,340,24,'#e8344e','#4a78b8',4);
+        [0,50,100].forEach(v=>{g.fillStyle='#172554';g.fillRect(86,ty(v),10,3);D.text(g,v+'°',118,ty(v),15)});
+        /* particle window */
+        D.rr(g,402,40,176,150,16,'#fff','#7c3aed',3);D.text(g,c.t('particles'),490,58,15,'#5b21b6');
+        if(c.done.ice){const e=.6+(d.temp+10)/28;P.forEach(p=>{let x,y,col='#3b82f6';const gas=p.i<Math.round(d.steam*42/0.6*.5),liq=p.i>=42-Math.round(d.melt*42);
+          if(gas){x=414+Math.abs(((p.x+time*(.25+p.y*.3))%2)-1)*150;y=72+Math.abs(((p.y+time*(.3+p.x*.3))%2)-1)*70;col='#f97316'}
+          else if(liq){x=418+((p.i%14)*11)+Math.sin(time*e+p.a)*7;y=158+Math.floor(p.i/14)*9+Math.cos(time*e*.8+p.a)*6;col='#0ea5e9'}
+          else{x=450+(p.i%7)*13+Math.sin(time*16+p.a)*Math.max(.3,e*.8);y=102+Math.floor(p.i/7)*13+Math.cos(time*18+p.a)*Math.max(.3,e*.8)}
+          D.circle(g,x,y,5,col)})}
+        /* heating curve */
+        D.rr(g,402,204,176,130,16,'#fff','#cfe0f5',3);D.text(g,c.t('curve'),490,221,14);
+        g.strokeStyle='#e8344e';g.lineWidth=3;g.beginPath();d.hist.forEach((v,i)=>{const x=414+i*1.7,y=322-(v+10)/110*84;i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();
+        D.text(g,'\u2066'+Math.round(d.temp)+'°C\u2069',265,412,26,'#5a3b16');
+      }
+    };
+  }
+};
+
+/* ---------- strings ---------- */
+const ar={
+ 'volcano.title':'البركان الفائر','volcano.badge':'أنت خبير البراكين!',
+ 'volcano.safety':'نضع نظارات الحماية، ونجري التجربة مع شخص كبير. الخل يلسع العين، ولا نشرب أي شيء من المختبر.',
+ 'volcano.intro':'مرحبًا! أنا فائق. سنصنع بركانًا من الرغوة. ابدأ بوضع ملعقة من صودا الخبز في القارورة.',
+ 'volcano.s.soda':'أضف صودا الخبز','volcano.s.soap':'أضف صابون الأطباق','volcano.s.color':'اختر لون الحمم','volcano.s.stir':'حرّك الخليط','volcano.s.vinegar':'اسكب الخل','volcano.s.watch':'شاهد الثوران',
+ 'volcano.t.soda':'صودا الخبز','volcano.t.soap':'صابون الأطباق','volcano.t.red':'لون أحمر','volcano.t.green':'لون أخضر','volcano.t.purple':'لون بنفسجي','volcano.t.stir':'حرّك','volcano.t.vinegar':'الخل','volcano.t.warm':'حمّام ماء دافئ (اختياري)',
+ 'volcano.say.soda':'صودا الخبز مادة قاعدية، اسمها العلمي بيكربونات الصوديوم. تنتظر حمضًا لتتفاعل معه. الآن أضف الصابون.',
+ 'volcano.say.soap':'الصابون لا يصنع الغاز، لكنه يحبسه داخل أغشية رقيقة فتتكوّن رغوة كثيرة. اختر لونًا!',
+ 'volcano.say.color':'اللون للزينة فقط، فهو لا يغيّر التفاعل. الآن حرّك الخليط.',
+ 'volcano.say.stir':'التحريك يوزّع المواد بالتساوي…','volcano.say.stirred':'ممتاز! يمكنك تدفئة التجربة قليلًا إن أردت، ثم اسكب الخل.',
+ 'volcano.say.warm':'الدفء يجعل الجزيئات أسرع، فيصبح التفاعل أسرع. استخدم ماءً دافئًا لا نارًا، وبمساعدة شخص كبير.',
+ 'volcano.say.room':'التجربة بحرارة الغرفة. تعمل جيدًا هكذا أيضًا.',
+ 'volcano.say.vinegar':'الخل فيه حمض الأسيتيك. استعد!',
+ 'volcano.say.erupting':'انظر! الحمض والقاعدة تفاعلا وأنتجا غاز ثاني أكسيد الكربون CO₂، والصابون حوّله إلى رغوة!',
+ 'volcano.say.done':'رائع! نتج من التفاعل غاز CO₂ وماء وملح اسمه أسيتات الصوديوم.',
+ 'volcano.say.need_soda':'لحظة! نضع صودا الخبز أولًا.','volcano.say.need_soap':'أضف الصابون قبل هذه الخطوة.','volcano.say.need_color':'اختر لونًا للحمم أولًا.','volcano.say.need_stir':'حرّك الخليط قبل سكب الخل.',
+ 'volcano.say.locked':'التفاعل بدأ ولا يمكن إرجاعه! اضغط «إعادة» لتجربة جديدة.',
+ 'volcano.learn':['صودا الخبز قاعدة، والخل حمضي.','تفاعلهما يُطلق غاز CO₂.','الصابون يحبس الغاز فتتكوّن الرغوة.','الحرارة تسرّع التفاعل، لكنها لا تزيد كمية الغاز المتفاعلة.'],
+ 'volcano.eq':'صودا الخبز + الخل ← أسيتات الصوديوم + ماء + CO₂',
+ 'volcano.r.soda':'صودا الخبز','volcano.r.vinegar':'الخل','volcano.r.temp':'الحرارة','volcano.r.gas':'غاز CO₂ (تقريبًا)','volcano.r.speed':'سرعة التفاعل',
+ 'volcano.u.g':'غ','volcano.u.ml':'مل','volcano.u.l':'لتر','volcano.v.fast':'سريعة','volcano.v.normal':'عادية',
+
+ 'density.title':'برج الكثافة ومزج الألوان','density.badge':'أنت مهندس الطبقات!',
+ 'density.safety':'لا نشرب السوائل بعد خلطها، ونمسح ما ينسكب فورًا حتى لا ينزلق أحد.',
+ 'density.intro':'هل تطفو كل السوائل بالطريقة نفسها؟ اسكب العسل والماء والزيت بأي ترتيب تحبه، وراقب!',
+ 'density.s.syrup':'اسكب العسل','density.s.water':'اسكب الماء','density.s.oil':'اسكب الزيت','density.s.dye':'أضف قطرة صبغة','density.s.stir':'حرّك بقوة','density.s.settle':'انتظر وراقب','density.s.soap':'أضف الصابون','density.s.shake':'حرّك مرة أخرى',
+ 'density.t.syrup':'عسل (شراب)','density.t.water':'ماء','density.t.oil':'زيت','density.t.dye':'صبغة طعام','density.t.stir':'حرّك','density.t.soap':'صابون','density.t.sweet':'ماء + عسل','density.t.emul':'مستحلب',
+ 'density.say.syrup':'العسل كثيف جدًا: في الحجم نفسه كتلة أكبر، لذلك ينزل إلى القاع.',
+ 'density.say.water':'كثافة الماء 1 غرام لكل ملّيلتر. هو أخف من العسل وأثقل من الزيت.',
+ 'density.say.oil':'الزيت أقل كثافة من الماء، لذلك يطفو فوقه.',
+ 'density.say.three':'برج من ثلاث طبقات! رتّبتها الكثافة، لا ترتيب السكب. أضف الآن قطرة صبغة.',
+ 'density.say.dye':'صبغة الطعام تذوب في الماء ولا تذوب في الزيت. راقب القطرة!',
+ 'density.say.dyed':'القطرة عبرت الزيت ولوّنت الماء فقط. الآن حرّك بقوة.',
+ 'density.say.stir':'نكسر الطبقات إلى قطرات صغيرة…',
+ 'density.say.separating':'انتظر قليلًا… الماء والعسل امتزجا معًا، لكن قطرات الزيت تصعد من جديد.',
+ 'density.say.settled':'الزيت لا يمتزج بالماء. أما العسل فذاب في الماء ولن تعود طبقته وحدها. جرّب إضافة الصابون!',
+ 'density.say.soap':'لجزيء الصابون طرف يحب الماء وطرف يحب الزيت. حرّك مرة أخرى!',
+ 'density.say.shaking':'الصابون يحيط بقطرات الزيت الصغيرة…',
+ 'density.say.emulsion':'هذا مستحلب: قطرات زيت صغيرة موزّعة في الماء ولا تتجمّع بسهولة.',
+ 'density.say.done':'أتقنت الفرق بين الطبقات والامتزاج والاستحلاب!',
+ 'density.say.already':'هذه الخطوة تمت بالفعل. انظر إلى قائمة خطواتك.',
+ 'density.say.need_syrup':'اسكب العسل أولًا.','density.say.need_water':'اسكب الماء أولًا.','density.say.need_oil':'اسكب الزيت أولًا.','density.say.need_dye':'أضف قطرة الصبغة أولًا.','density.say.need_settle':'حرّك ثم انتظر حتى تهدأ السوائل أولًا.','density.say.need_soap':'أضف الصابون قبل التحريك مرة أخرى.',
+ 'density.learn':['السائل الأكثر كثافة ينزل إلى القاع.','الماء والعسل يمتزجان، والزيت ينفصل عن الماء.','الصابون يساعد على تكوين مستحلب.'],
+ 'density.r.syrup':'كثافة العسل غ/مل (تقريبًا)','density.r.water':'كثافة الماء غ/مل','density.r.oil':'كثافة الزيت غ/مل','density.r.state':'حالة الخليط',
+ 'density.v.empty':'فارغ','density.v.layers':'طبقات','density.v.separated':'زيت منفصل','density.v.emulsion':'مستحلب',
+
+ 'phase.title':'التسخين وتغيّر الحالة','phase.badge':'أنت عالم الحرارة!',
+ 'phase.safety':'النار والبخار يحرقان! لا نقترب من الموقد إلا بوجود شخص كبير.',
+ 'phase.intro':'لنتابع رحلة قطعة ثلج. ضع مكعبات الثلج في الكأس.',
+ 'phase.s.ice':'ضع الثلج في الكأس','phase.s.heat':'أشعل الموقد','phase.s.melt':'دع الثلج ينصهر كله','phase.s.boil':'أوصل الماء إلى الغليان','phase.s.off':'أطفئ الموقد','phase.s.lid':'ضع الغطاء البارد',
+ 'phase.t.ice':'مكعبات ثلج','phase.t.lid':'غطاء بارد','phase.t.burner':'قوة الموقد',
+ 'phase.say.ice':'الثلج ماء صلب، جزيئاته مرتبة وتهتز في أماكنها. حرّك مفتاح الموقد.',
+ 'phase.say.heat':'الحرارة طاقة. انظر إلى الجزيئات في النافذة: اهتزازها يزداد.',
+ 'phase.say.high':'نار قوية! تسخن أسرع، لكن علينا أن ننتبه أكثر.',
+ 'phase.say.melted':'انصهر الثلج كله! لاحظ أن الحرارة بقيت عند 0° أثناء الانصهار، لأن الطاقة كانت تفكّ ترابط الجزيئات.',
+ 'phase.say.boil':'100 درجة: الماء يغلي ويتحول إلى بخار. احذر، البخار حارق! أطفئ الموقد الآن.',
+ 'phase.say.off':'أحسنت. ضع الآن غطاءً باردًا فوق الكأس وراقبه.',
+ 'phase.say.lid':'انظر إلى القطرات! البخار لمس السطح البارد فعاد ماءً سائلًا. هذا هو التكاثف، ومنه تتكوّن الغيوم والمطر.',
+ 'phase.say.keep':'أعد إشعال الموقد حتى نصل إلى الغليان.',
+ 'phase.say.lidHot':'لا نضع أيدينا فوق كأس على النار. أوصل الماء إلى الغليان ثم أطفئ الموقد أولًا.','phase.say.lidEarly':'الغطاء للخطوة الأخيرة، بعد الغليان.',
+ 'phase.say.need_ice':'ضع الثلج قبل إشعال الموقد. لا نسخّن كأسًا فارغة!','phase.say.already':'الثلج في الكأس بالفعل.',
+ 'phase.say.done':'رأيت الانصهار والتبخّر والتكاثف. رحلة كاملة!',
+ 'phase.learn':['صلب ← سائل: انصهار (عند 0°).','سائل ← غاز: تبخّر، ويغلي الماء عند 100° قرب سطح البحر.','غاز ← سائل: تكاثف.'],
+ 'phase.r.temp':'الحرارة','phase.r.state':'الحالة','phase.r.melt':'نسبة الانصهار','phase.r.steam':'ماء تحوّل إلى بخار',
+ 'phase.v.off':'مطفأ','phase.v.low':'هادئ','phase.v.mid':'متوسط','phase.v.high':'قوي','phase.v.empty':'كأس فارغة','phase.v.solid':'صلب','phase.v.melting':'ينصهر','phase.v.liquid':'سائل','phase.v.boiling':'يغلي',
+ 'phase.particles':'الجزيئات عن قرب','phase.curve':'منحنى الحرارة'
+};
+const en={
+ 'volcano.title':'Volcano Eruption','volcano.badge':'You are a volcano expert!',
+ 'volcano.safety':'Wear goggles and work with a grown-up. Vinegar stings eyes, and we never drink anything from the lab.',
+ 'volcano.intro':'Hi, I’m Faeq! Let’s build a foam volcano. Start by putting a spoon of baking soda in the bottle.',
+ 'volcano.s.soda':'Add baking soda','volcano.s.soap':'Add dish soap','volcano.s.color':'Pick a lava colour','volcano.s.stir':'Stir the mix','volcano.s.vinegar':'Pour the vinegar','volcano.s.watch':'Watch it erupt',
+ 'volcano.t.soda':'Baking soda','volcano.t.soap':'Dish soap','volcano.t.red':'Red dye','volcano.t.green':'Green dye','volcano.t.purple':'Purple dye','volcano.t.stir':'Stir','volcano.t.vinegar':'Vinegar','volcano.t.warm':'Warm water bath (optional)',
+ 'volcano.say.soda':'Baking soda is a base called sodium bicarbonate. It is waiting for an acid. Now add soap.',
+ 'volcano.say.soap':'Soap makes no gas, but it traps gas in thin films, so we get lots of foam. Pick a colour!',
+ 'volcano.say.color':'The colour is just for fun; it doesn’t change the reaction. Now stir.',
+ 'volcano.say.stir':'Stirring spreads everything evenly…','volcano.say.stirred':'Great! Warm it a little if you like, then pour the vinegar.',
+ 'volcano.say.warm':'Warmth makes particles move faster, so the reaction speeds up. Use warm water, never a flame, with a grown-up.',
+ 'volcano.say.room':'Room temperature works well too.','volcano.say.vinegar':'Vinegar contains acetic acid. Get ready!',
+ 'volcano.say.erupting':'Look! Acid and base made carbon dioxide gas, CO₂, and the soap turned it into foam!',
+ 'volcano.say.done':'Brilliant! The reaction made CO₂, water and a salt called sodium acetate.',
+ 'volcano.say.need_soda':'Wait! Baking soda goes in first.','volcano.say.need_soap':'Add the soap before this step.','volcano.say.need_color':'Pick a lava colour first.','volcano.say.need_stir':'Stir before pouring the vinegar.',
+ 'volcano.say.locked':'The reaction has started and can’t be undone! Press Reset to try again.',
+ 'volcano.learn':['Baking soda is a base; vinegar is acidic.','Together they release CO₂ gas.','Soap traps the gas as foam.','Warmth speeds the reaction up but doesn’t add more gas-making ingredients.'],
+ 'volcano.eq':'Baking soda + vinegar → sodium acetate + water + CO₂',
+ 'volcano.r.soda':'Baking soda','volcano.r.vinegar':'Vinegar','volcano.r.temp':'Temperature','volcano.r.gas':'CO₂ gas (approx.)','volcano.r.speed':'Reaction speed',
+ 'volcano.u.g':'g','volcano.u.ml':'ml','volcano.u.l':'L','volcano.v.fast':'fast','volcano.v.normal':'normal',
+ 'density.title':'Density Tower & Colour Mix','density.badge':'You are a layer engineer!',
+ 'density.safety':'Don’t drink the mixture, and wipe up spills so nobody slips.',
+ 'density.intro':'Do all liquids float the same way? Pour honey, water and oil in any order and watch!',
+ 'density.s.syrup':'Pour honey','density.s.water':'Pour water','density.s.oil':'Pour oil','density.s.dye':'Add a drop of dye','density.s.stir':'Stir hard','density.s.settle':'Wait and watch','density.s.soap':'Add soap','density.s.shake':'Stir again',
+ 'density.t.syrup':'Honey (syrup)','density.t.water':'Water','density.t.oil':'Oil','density.t.dye':'Food dye','density.t.stir':'Stir','density.t.soap':'Soap','density.t.sweet':'Water + honey','density.t.emul':'Emulsion',
+ 'density.say.syrup':'Honey is very dense: more mass in the same space, so it sinks.','density.say.water':'Water is 1 gram per millilitre: lighter than honey, heavier than oil.','density.say.oil':'Oil is less dense than water, so it floats.',
+ 'density.say.three':'A three-layer tower! Density sorted it, not your pouring order. Now add dye.',
+ 'density.say.dye':'Food dye dissolves in water but not in oil. Watch the drop!','density.say.dyed':'The drop passed through the oil and coloured only the water. Now stir hard.',
+ 'density.say.stir':'Breaking the layers into tiny droplets…','density.say.separating':'Wait a moment… water and honey mixed, but oil droplets are rising again.',
+ 'density.say.settled':'Oil doesn’t mix with water. The honey dissolved, so its layer won’t return. Try soap!',
+ 'density.say.soap':'A soap molecule has a water-loving end and an oil-loving end. Stir again!','density.say.shaking':'Soap is surrounding the tiny oil droplets…',
+ 'density.say.emulsion':'This is an emulsion: tiny oil drops spread through water that don’t easily join up.','density.say.done':'You know layers, mixing and emulsions!','density.say.already':'That step is done. Check your list.',
+ 'density.say.need_syrup':'Pour the honey first.','density.say.need_water':'Pour the water first.','density.say.need_oil':'Pour the oil first.','density.say.need_dye':'Add the dye first.','density.say.need_settle':'Stir, then let the liquids settle first.','density.say.need_soap':'Add soap before stirring again.',
+ 'density.learn':['The denser liquid sinks.','Water and honey mix; oil separates from water.','Soap helps make an emulsion.'],
+ 'density.r.syrup':'Honey density g/ml (approx.)','density.r.water':'Water density g/ml','density.r.oil':'Oil density g/ml','density.r.state':'Mixture','density.v.empty':'empty','density.v.layers':'layers','density.v.separated':'oil separated','density.v.emulsion':'emulsion',
+ 'phase.title':'Heat & Phase Change','phase.badge':'You are a heat scientist!','phase.safety':'Flames and steam burn! Only go near a burner with a grown-up.',
+ 'phase.intro':'Let’s follow an ice cube’s journey. Put the ice in the beaker.',
+ 'phase.s.ice':'Put ice in the beaker','phase.s.heat':'Turn on the burner','phase.s.melt':'Melt all the ice','phase.s.boil':'Bring water to the boil','phase.s.off':'Turn the burner off','phase.s.lid':'Add the cold lid',
+ 'phase.t.ice':'Ice cubes','phase.t.lid':'Cold lid','phase.t.burner':'Burner power',
+ 'phase.say.ice':'Ice is solid water; its molecules sit in order and vibrate. Now move the burner slider.','phase.say.heat':'Heat is energy. Watch the molecules shake more.',
+ 'phase.say.high':'High flame! Faster heating, but extra care.','phase.say.melted':'All melted! It stayed at 0° while melting, because the energy was loosening the molecules.',
+ 'phase.say.boil':'100°: the water boils into steam. Careful, steam burns! Turn the burner off now.','phase.say.off':'Well done. Now put a cold lid on the beaker.',
+ 'phase.say.lid':'See the drops! Steam touched the cold surface and became liquid again. That’s condensation, how clouds and rain form.',
+ 'phase.say.keep':'Turn the burner back on until it boils.','phase.say.lidHot':'No hands over a beaker on the flame. Reach boiling, then turn it off first.','phase.say.lidEarly':'The lid is the last step, after boiling.',
+ 'phase.say.need_ice':'Add ice before lighting the burner. Never heat an empty beaker!','phase.say.already':'The ice is already in.','phase.say.done':'Melting, evaporating and condensing. A full journey!',
+ 'phase.learn':['Solid → liquid: melting (at 0°).','Liquid → gas: evaporation; water boils at 100° near sea level.','Gas → liquid: condensation.'],
+ 'phase.r.temp':'Temperature','phase.r.state':'State','phase.r.melt':'Melted','phase.r.steam':'Water turned to steam',
+ 'phase.v.off':'off','phase.v.low':'low','phase.v.mid':'medium','phase.v.high':'high','phase.v.empty':'empty','phase.v.solid':'solid','phase.v.melting':'melting','phase.v.liquid':'liquid','phase.v.boiling':'boiling',
+ 'phase.particles':'Molecules up close','phase.curve':'Heating curve'
+};
+const fr={
+ 'volcano.title':'Le volcan qui mousse','volcano.badge':'Tu es un expert des volcans !','volcano.safety':'Porte des lunettes et travaille avec un adulte. Le vinaigre pique les yeux ; on ne boit rien au labo.',
+ 'volcano.intro':'Salut, moi c’est Faeq ! Fabriquons un volcan de mousse. Mets d’abord une cuillère de bicarbonate dans la bouteille.',
+ 'volcano.s.soda':'Ajouter le bicarbonate','volcano.s.soap':'Ajouter le liquide vaisselle','volcano.s.color':'Choisir la couleur','volcano.s.stir':'Mélanger','volcano.s.vinegar':'Verser le vinaigre','volcano.s.watch':'Observer l’éruption',
+ 'volcano.t.soda':'Bicarbonate','volcano.t.soap':'Liquide vaisselle','volcano.t.red':'Rouge','volcano.t.green':'Vert','volcano.t.purple':'Violet','volcano.t.stir':'Mélanger','volcano.t.vinegar':'Vinaigre','volcano.t.warm':'Bain d’eau tiède (option)',
+ 'volcano.say.soda':'Le bicarbonate de sodium est une base. Il attend un acide. Ajoute le savon.','volcano.say.soap':'Le savon ne fait pas de gaz, mais il l’emprisonne : beaucoup de mousse ! Choisis une couleur.','volcano.say.color':'La couleur ne change pas la réaction. Mélange maintenant.',
+ 'volcano.say.stir':'On répartit bien tout…','volcano.say.stirred':'Super ! Tu peux tiédir un peu, puis verse le vinaigre.','volcano.say.warm':'La chaleur accélère les particules et la réaction. De l’eau tiède, jamais de flamme, avec un adulte.','volcano.say.room':'À température ambiante, ça marche aussi.','volcano.say.vinegar':'Le vinaigre contient de l’acide acétique. Attention !',
+ 'volcano.say.erupting':'Regarde ! L’acide et la base produisent du CO₂, et le savon en fait de la mousse !','volcano.say.done':'Bravo ! Il s’est formé du CO₂, de l’eau et de l’acétate de sodium.',
+ 'volcano.say.need_soda':'Attends ! D’abord le bicarbonate.','volcano.say.need_soap':'Ajoute d’abord le savon.','volcano.say.need_color':'Choisis d’abord une couleur.','volcano.say.need_stir':'Mélange avant de verser le vinaigre.','volcano.say.locked':'La réaction a commencé ! Appuie sur Recommencer.',
+ 'volcano.learn':['Le bicarbonate est une base ; le vinaigre est acide.','Ensemble, ils libèrent du CO₂.','Le savon piège le gaz en mousse.','La chaleur accélère la réaction sans ajouter d’ingrédients.'],
+ 'volcano.eq':'Bicarbonate + vinaigre → acétate de sodium + eau + CO₂',
+ 'volcano.r.soda':'Bicarbonate','volcano.r.vinegar':'Vinaigre','volcano.r.temp':'Température','volcano.r.gas':'Gaz CO₂ (env.)','volcano.r.speed':'Vitesse','volcano.u.g':'g','volcano.u.ml':'ml','volcano.u.l':'L','volcano.v.fast':'rapide','volcano.v.normal':'normale',
+ 'density.title':'Tour de densité','density.badge':'Tu es un ingénieur des couches !','density.safety':'Ne bois pas le mélange et essuie ce qui déborde.',
+ 'density.intro':'Tous les liquides flottent-ils pareil ? Verse miel, eau et huile dans l’ordre de ton choix !',
+ 'density.s.syrup':'Verser le miel','density.s.water':'Verser l’eau','density.s.oil':'Verser l’huile','density.s.dye':'Ajouter un colorant','density.s.stir':'Mélanger fort','density.s.settle':'Attendre et observer','density.s.soap':'Ajouter du savon','density.s.shake':'Mélanger encore',
+ 'density.t.syrup':'Miel (sirop)','density.t.water':'Eau','density.t.oil':'Huile','density.t.dye':'Colorant','density.t.stir':'Mélanger','density.t.soap':'Savon','density.t.sweet':'Eau + miel','density.t.emul':'Émulsion',
+ 'density.say.syrup':'Le miel est très dense : il descend au fond.','density.say.water':'L’eau : 1 g par ml, plus légère que le miel, plus lourde que l’huile.','density.say.oil':'L’huile est moins dense que l’eau : elle flotte.','density.say.three':'Trois couches ! C’est la densité qui les range, pas ton ordre. Ajoute le colorant.',
+ 'density.say.dye':'Le colorant se dissout dans l’eau, pas dans l’huile.','density.say.dyed':'La goutte a traversé l’huile et coloré l’eau. Mélange fort !','density.say.stir':'Les couches deviennent des gouttelettes…','density.say.separating':'Attends… l’eau et le miel sont mélangés, mais l’huile remonte.',
+ 'density.say.settled':'L’huile ne se mélange pas à l’eau. Le miel s’est dissous. Essaie le savon !','density.say.soap':'Le savon a un bout qui aime l’eau et un bout qui aime l’huile. Mélange encore !','density.say.shaking':'Le savon entoure les gouttes d’huile…','density.say.emulsion':'C’est une émulsion : de petites gouttes d’huile dispersées dans l’eau.','density.say.done':'Couches, mélange et émulsion : tu as tout compris !','density.say.already':'Cette étape est faite.',
+ 'density.say.need_syrup':'Verse d’abord le miel.','density.say.need_water':'Verse d’abord l’eau.','density.say.need_oil':'Verse d’abord l’huile.','density.say.need_dye':'Ajoute d’abord le colorant.','density.say.need_settle':'Mélange puis laisse reposer.','density.say.need_soap':'Ajoute le savon d’abord.',
+ 'density.learn':['Le liquide le plus dense coule.','L’eau et le miel se mélangent ; l’huile se sépare.','Le savon aide à faire une émulsion.'],
+ 'density.r.syrup':'Densité miel g/ml (env.)','density.r.water':'Densité eau g/ml','density.r.oil':'Densité huile g/ml','density.r.state':'Mélange','density.v.empty':'vide','density.v.layers':'couches','density.v.separated':'huile séparée','density.v.emulsion':'émulsion',
+ 'phase.title':'Chaleur et changements d’état','phase.badge':'Tu es un savant de la chaleur !','phase.safety':'Les flammes et la vapeur brûlent ! Toujours avec un adulte.',
+ 'phase.intro':'Suivons le voyage d’un glaçon. Mets les glaçons dans le bécher.',
+ 'phase.s.ice':'Mettre la glace','phase.s.heat':'Allumer le brûleur','phase.s.melt':'Faire fondre toute la glace','phase.s.boil':'Porter à ébullition','phase.s.off':'Éteindre le brûleur','phase.s.lid':'Poser le couvercle froid',
+ 'phase.t.ice':'Glaçons','phase.t.lid':'Couvercle froid','phase.t.burner':'Puissance du brûleur',
+ 'phase.say.ice':'La glace est de l’eau solide ; ses molécules vibrent sur place. Allume le brûleur.','phase.say.heat':'La chaleur est une énergie : les molécules s’agitent.','phase.say.high':'Feu fort ! Plus rapide, mais prudence.','phase.say.melted':'Tout a fondu ! La température est restée à 0° pendant la fusion.',
+ 'phase.say.boil':'100° : l’eau bout. La vapeur brûle ! Éteins le brûleur.','phase.say.off':'Bien. Pose le couvercle froid.','phase.say.lid':'Des gouttes ! La vapeur redevient liquide : c’est la condensation.','phase.say.keep':'Rallume jusqu’à l’ébullition.','phase.say.lidHot':'Pas de mains au-dessus du feu. Fais bouillir puis éteins.','phase.say.lidEarly':'Le couvercle vient après l’ébullition.','phase.say.need_ice':'Mets la glace avant d’allumer.','phase.say.already':'La glace est déjà là.','phase.say.done':'Fusion, évaporation, condensation : voyage complet !',
+ 'phase.learn':['Solide → liquide : fusion (0°).','Liquide → gaz : évaporation ; ébullition à 100° au niveau de la mer.','Gaz → liquide : condensation.'],
+ 'phase.r.temp':'Température','phase.r.state':'État','phase.r.melt':'Fondu','phase.r.steam':'Eau devenue vapeur','phase.v.off':'éteint','phase.v.low':'doux','phase.v.mid':'moyen','phase.v.high':'fort','phase.v.empty':'vide','phase.v.solid':'solide','phase.v.melting':'fusion','phase.v.liquid':'liquide','phase.v.boiling':'ébullition',
+ 'phase.particles':'Les molécules','phase.curve':'Courbe de chauffe'
+};
+
+window.Faeq.registerLab({id:'science',i18n:{ar,en,fr},experiments:[volcano,density,phase]});
+})();
+</script>
+<!-- ===================== LAB 2: ELECTRONICS & CIRCUITS ===================== -->
+<style>
+#overlay .term{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;padding:0;border-radius:50%;border:2px solid #fff;color:#fff;font-weight:800;line-height:1;box-shadow:0 0 0 5px var(--pair);touch-action:none;pointer-events:auto;direction:ltr}
+#overlay .term::after{content:attr(data-n);position:absolute;top:-19px;left:50%;transform:translateX(-50%);min-width:18px;height:18px;border-radius:9px;background:var(--pair);color:#fff;font-size:.75rem;line-height:18px}
+#overlay .term:hover:not(:disabled){transform:scale(1.15);box-shadow:0 0 0 5px var(--pair)}
+#overlay .term.pos{background:#d62844}#overlay .term.neg{background:#26324f}#overlay .term.neu{background:#64748b}
+#overlay .term.now{animation:ring 1s infinite}
+#overlay .term.wired{box-shadow:0 0 0 3px var(--pair)}
+#overlay .term.wired::after{content:"✓"}
+#overlay .term.sel{outline:4px dashed var(--ink);outline-offset:6px}
+@keyframes ring{50%{box-shadow:0 0 0 12px var(--pair)}}
+.nowcard{border:3px solid var(--pair,var(--ok));border-inline-start-width:14px;border-radius:var(--r-md);padding:8px 12px;margin-bottom:10px;font-weight:700}
+@media(max-width:520px){#overlay .term{width:22px;height:22px;margin:-11px 0 0 -11px;font-size:.75rem}#overlay .term::after{top:-17px;min-width:15px;height:15px;line-height:15px;font-size:.65rem}}
+</style>
+<script>
+(function(){
+"use strict";
+const {Draw:D}=window.Faeq;
+const HUES=['#f97316','#10b981','#8b5cf6','#0ea5e9'],NUM=['①','②','③','④'];
+
+/* Guided wiring board. Each planned wire has one colour and one number on BOTH of its ends.
+   Only planned wires stick, so nothing ever needs to be cut. A wrong try is shown briefly and explained. */
+function board(c,terms,plan,wires,explain,onWire){
+  const pos={},btn={},name={};let sel=null,drag=null,moved=false,oops=null;
+  const planOf=id=>plan.findIndex(p=>p.includes(id));
+  const has=i=>wires.some(w=>w[0]===plan[i][0]&&w[1]===plan[i][1]);
+  const current=()=>plan.findIndex((p,i)=>!has(i));
+  const stageXY=e=>{const r=c.overlay.getBoundingClientRect();return[(e.clientX-r.left)/r.width*600,(e.clientY-r.top)/r.height*440]};
+  const paint=()=>{const n=current();Object.entries(btn).forEach(([id,b])=>{const i=planOf(id);b.classList.toggle('wired',has(i));b.classList.toggle('now',i===n);b.classList.toggle('sel',id===sel)})};
+  function join(a,b){
+    sel=null;if(a===b){paint();return}
+    const i=planOf(a);
+    if(plan[i].includes(b)){if(!has(i)){wires.push([...plan[i]]);c.sfx('snap');onWire(i)}}
+    else{oops={a,b,t:2.6};c.sfx('drop');c.say(explain(a,b),'cautious')}
+    paint();
+  }
+  function pick(id){
+    if(sel){if(sel===id){sel=null;paint()}else join(sel,id);return}
+    if(has(planOf(id))){c.say('isWired','excited');return}
+    sel=id;c.sfx('click');paint();
+  }
+  terms.forEach(([id,x,y,kind,label])=>{
+    pos[id]=[x,y];name[id]=label;const i=planOf(id);
+    const b=document.createElement('button');b.type='button';b.className='term '+kind;b.dataset.term=id;b.dataset.n=i+1;b.style.setProperty('--pair',HUES[i]);
+    b.textContent=kind==='pos'?'+':kind==='neg'?'−':'•';b.setAttribute('aria-label',NUM[i]+' '+label);b.title=label;b.style.left=x/6+'%';b.style.top=y/4.4+'%';
+    b.addEventListener('pointerdown',e=>{drag={id,start:[e.clientX,e.clientY],at:null};moved=false;try{b.setPointerCapture(e.pointerId)}catch(_){}});
+    b.addEventListener('pointermove',e=>{if(drag&&Math.hypot(e.clientX-drag.start[0],e.clientY-drag.start[1])>8){moved=true;drag.at=stageXY(e)}});
+    b.addEventListener('pointerup',e=>{if(drag&&moved){const[px,py]=stageXY(e);const hit=terms.find(t=>t[0]!==id&&Math.hypot(t[1]-px,t[2]-py)<34);if(hit)join(id,hit[0])}drag=null});
+    b.addEventListener('pointercancel',()=>drag=null);
+    b.addEventListener('click',e=>{if(moved&&e.detail){moved=false;return}pick(id)});
+    btn[id]=b;c.overlay.append(b);
+  });
+  const card=document.createElement('div');card.className='nowcard';c.addNode(card);
+  const ctrl=(a,b)=>[(a[0]+b[0])/2,Math.max(a[1],b[1])+38];
+  const curve=(g,a,b,col,w=6,dash=[],off=0)=>{g.lineCap='round';g.strokeStyle=col;g.lineWidth=w;g.setLineDash(dash);g.lineDashOffset=off;g.beginPath();g.moveTo(...a);g.quadraticCurveTo(...ctrl(a,b),...b);g.stroke();g.setLineDash([])};
+  paint();
+  return{pos,current,
+    sync(){
+      const n=current();paint();
+      card.style.setProperty('--pair',n<0?'var(--ok)':HUES[n]);
+      card.textContent=n<0?'✅ '+c.t('allWired'):NUM[n]+' '+c.t('connect')+' '+name[plan[n][0]]+' ↔ '+name[plan[n][1]];
+    },
+    draw(g,dt,time){
+      const n=current();
+      if(n>=0)curve(g,pos[plan[n][0]],pos[plan[n][1]],HUES[n]+'99',5,[4,12],-time*30);
+      plan.forEach((p,i)=>{if(has(i))curve(g,pos[p[0]],pos[p[1]],HUES[i])});
+      if(oops){oops.t-=dt;const P=pos[oops.a],Q=pos[oops.b],M=ctrl(P,Q);curve(g,P,Q,'#c81e3a',4,[10,10]);D.text(g,'✖',(P[0]+Q[0])/4+M[0]/2,(P[1]+Q[1])/4+M[1]/2,28,'#c81e3a');if(oops.t<=0)oops=null}
+      if(drag&&drag.at)curve(g,pos[drag.id],drag.at,'#64748b88');
+    }
+  };
+}
+function led(g,x,y,level,broken,time){
+  if(level>0){const r=34+level*30+Math.sin(time*8)*2,gr=g.createRadialGradient(x,y,4,x,y,r);gr.addColorStop(0,`rgba(255,70,90,${.35+level*.6})`);gr.addColorStop(1,'rgba(255,70,90,0)');D.circle(g,x,y,r,gr)}
+  g.fillStyle=broken?'#555b6e':level>0?'#ff4d67':'#f2a9b4';g.strokeStyle='#8f1d32';g.lineWidth=3;g.beginPath();g.arc(x,y,24,Math.PI,0);g.lineTo(x+24,y+20);g.lineTo(x-24,y+20);g.closePath();g.fill();g.stroke();
+  if(broken)D.text(g,'💥',x,y-6,26);
+}
+
+/* ---------- 1 + 2. Potato battery, ONE load per experiment. Zn/Cu cell ≈ 0.9 V, series adds. ---------- */
+function potatoExp(id,icon,load){
+  const PLAN=[['p1p','p2m'],['p2p','p3m'],['xp','p3p'],['xm','p1m']];
+  const isCell=t=>t[0]==='p',pot=t=>t[1],plus=t=>t.endsWith('p');
+  /* which friendly explanation fits this wrong wire? */
+  function explain(a,b){
+    if(isCell(a)&&isCell(b))return pot(a)===pot(b)?'m_short':plus(a)===plus(b)?'m_same':'m_other';
+    if(!isCell(a)&&!isCell(b))return'm_noPower';
+    const L=isCell(a)?b:a,P=isCell(a)?a:b;
+    return plus(L)!==plus(P)?(load==='led'?'m_revLed':'m_revBuz'):'m_middle';
+  }
+  return{
+    id,icon,steps:['metals','w1','w2','w3','w4'],
+    data:()=>({metals:false,wires:[]}),
+    mount(c){
+      const d=c.data,px=[110,300,490];let B=null,beep=0;
+      const links=()=>d.wires.filter(w=>isCell(w[0])).length;
+      const cells=()=>d.metals?1+links():0;
+      const powered=()=>d.wires.length===4;
+      function onWire(i){
+        c.complete('w'+(i+1));
+        if(powered()){c.sfx('spark');c.say('works','celebrating')}
+        else if(i<2)c.say(links()===1?'chain1':'chain2','excited');
+        else c.say('oneLeg','excited');
+        c.sync();
+      }
+      function build(){
+        const terms=px.flatMap((x,i)=>[[`p${i+1}m`,x-44,300,'neg',c.t('zn')+' '+c.t('pot'+i)+' (−)'],[`p${i+1}p`,x+44,300,'pos',c.t('cu')+' '+c.t('pot'+i)+' (+)']]);
+        terms.push(['xp',350,135,'pos',c.t(load)+' (+)'],['xm',250,135,'neg',c.t(load)+' (−)']);
+        B=board(c,terms,PLAN,d.wires,explain,onWire);
+      }
+      c.addTool('metals','🔩',c.t('t.metals'),()=>{if(d.metals){c.say('already','curious');return}d.metals=true;c.sfx('pop');build();c.complete('metals');c.say('metals','curious');c.sync()});
+      if(d.metals)build();
+      return{
+        sync(){
+          c.tools.metals.classList.toggle('done',d.metals);c.point(c.step()==='metals'?'metals':null);
+          if(B)B.sync();
+          c.readouts([[c.t('r.volt'),(cells()*.9).toFixed(1)+' V'],[c.t('r.cells'),cells()],[c.t(load),c.t(powered()?'v.on':'v.off')]]);
+        },
+        draw(g,dt,time){
+          const v=cells()*.9;D.rr(g,225,16,150,50,14,'#172554');D.text(g,v.toFixed(1)+' V',300,42,27,'#7cf0c0');
+          const on=powered();
+          if(load==='led')led(g,300,108,on?1:0,false,time);
+          else{const sh=on?Math.sin(time*60)*2:0;D.circle(g,300+sh,105,32,'#26324f','#0f172a',4);D.circle(g,300+sh,105,9,'#000');
+            if(on){D.text(g,'♪',360,80+Math.sin(time*6)*8,32,'#7c3aed');D.text(g,'♫',238,82+Math.cos(time*5)*8,28,'#7c3aed');if((beep-=dt)<=0){beep=1;c.sfx('ping')}}}
+          D.text(g,c.t(load),300,170,16);
+          px.forEach((x,i)=>{
+            g.fillStyle='#d9a25e';g.strokeStyle='#8a5a2b';g.lineWidth=4;g.beginPath();g.ellipse(x,350,70,46,(i-1)*.06,0,7);g.fill();g.stroke();
+            D.text(g,c.t('pot'+i),x,362,17,'#5a3b16');
+            if(d.metals){g.lineCap='round';g.lineWidth=9;g.strokeStyle='#9aa7b8';g.beginPath();g.moveTo(x-44,305);g.lineTo(x-30,352);g.stroke();g.strokeStyle='#d9772f';g.beginPath();g.moveTo(x+44,305);g.lineTo(x+30,352);g.stroke()}
+          });
+          if(B)B.draw(g,dt,time);
+          D.text(g,c.t(d.metals?'wireHint':'insertHint'),300,422,15,'#5a3b16');
+        }
+      };
+    }
+  };
+}
+
+/* ---------- 3. Switch & resistor: 6 V pack, red LED ≈ 2 V, I = (6 − 2) / R ---------- */
+const OHMS=[47,220,1000,10000];
+const PART={sa:'sw',sb:'sw',ra:'res',rb:'res',lp:'led',lm:'led',vp:'bat',vm:'bat'};
+function explainCircuit(a,b){
+  const k=[a,b].sort().join('-');
+  if(PART[a]===PART[b])return{bat:'m_batShort',sw:'m_swSame',res:'m_resSame',led:'m_ledSame'}[PART[a]];
+  if(k==='lp-vp')return'm_noRes';
+  if(['lm-vp','lp-vm','lm-rb','lm-ra','lm-sb','lm-sa'].includes(k))return'm_ledBack';
+  if(k==='ra-vp'||k==='rb-vp')return'm_skipSwitch';
+  return'm_order';
+}
+const circuit={
+  id:'circuit',icon:'💡',steps:['w1','w2','w3','w4','on','dim','danger','fix'],
+  data:()=>({wires:[],on:false,ri:1,burnt:false}),
+  mount(c){
+    const d=c.data;let B,flow=0;
+    const wired=()=>d.wires.length===4;
+    const current=()=>wired()&&d.on&&!d.burnt?4/OHMS[d.ri]*1000:0;
+    function evaluate(){
+      if(wired()&&d.on&&!d.burnt){
+        const R=OHMS[d.ri],s=c.step();
+        if(4/R*1000>30){d.burnt=true;c.sfx('spark');c.say('burn','cautious');if(s==='danger')c.complete('danger')}
+        else if(s==='on'){c.complete('on');c.say('on','celebrating')}
+        else if(s==='dim'&&R>=1000){c.complete('dim');c.say('dim','excited')}
+        else if(s==='fix'&&R===220){c.complete('fix');c.say('fixed','celebrating')}
+      }
+      c.sync();
+    }
+    c.addTool('switch','🎚️',c.t('t.switch'),()=>{d.on=!d.on;c.sfx('click');if(!wired())c.say('open','curious');else if(!d.on)c.say('off','curious');evaluate()});
+    c.addTool('newled','🔴',c.t('t.newled'),()=>{if(!d.burnt){c.say('ledOk','excited');return}if(OHMS[d.ri]<220){c.say('changeR','cautious');return}d.burnt=false;c.sfx('pop');c.say('newled','excited');evaluate()});
+    const sl=c.addSlider('res',c.t('t.res'),0,3,d.ri,v=>OHMS[v]+' Ω',v=>{d.ri=v;c.sfx('click');if(OHMS[v]<220&&!d.on)c.say('predict','curious');evaluate()});
+    B=board(c,[['vp',70,250,'pos',c.t('battery')+' (+)'],['vm',70,340,'neg',c.t('battery')+' (−)'],
+      ['sa',150,120,'neu',c.t('t.switch')+' '+c.t('left')],['sb',240,120,'neu',c.t('t.switch')+' '+c.t('right')],
+      ['ra',360,120,'neu',c.t('resistor')+' '+c.t('left')],['rb',480,120,'neu',c.t('resistor')+' '+c.t('right')],
+      ['lp',470,305,'pos','LED (+)'],['lm',380,305,'neg','LED (−)']],
+      [['vp','sa'],['sb','ra'],['rb','lp'],['lm','vm']],d.wires,explainCircuit,
+      i=>{c.complete('w'+(i+1));c.say(wired()?'wired':'good','excited');evaluate()});
+    const BANDS={47:['#facc15','#7c3aed','#111'],220:['#dc2626','#dc2626','#7a4a1d'],1000:['#7a4a1d','#111','#dc2626'],10000:['#7a4a1d','#111','#f97316']};
+    return{
+      sync(){
+        c.tools.switch.classList.toggle('done',d.on);
+        const s=c.step(),I=current();
+        c.point(s==='on'&&!d.on?'switch':(s==='dim'||s==='danger')?(d.on?'res':'switch'):s==='fix'?(d.burnt?(OHMS[d.ri]<220?'res':'newled'):!d.on?'switch':'res'):null);
+        B.sync();
+        c.readouts([[c.t('r.batt'),'6 V'],[c.t('r.res'),OHMS[d.ri]+' Ω'],[c.t('r.cur'),(I>0&&I<1?I.toFixed(1):Math.round(I))+' mA'],[c.t('r.led'),c.t(d.burnt?'v.burnt':I>10?'v.bright':I>0?'v.dim':'v.off')]]);
+      },
+      draw(g,dt,time){
+        const I=current();
+        D.rr(g,28,232,84,126,12,'#334155','#0f172a');D.text(g,'6 V',70,295,24,'#fff');D.text(g,c.t('battery'),70,380,15);
+        D.rr(g,135,70,120,70,14,'#e2e8f0','#64748b');g.strokeStyle='#26324f';g.lineWidth=8;g.lineCap='round';g.beginPath();g.moveTo(160,105);g.lineTo(d.on?230:218,d.on?105:70);g.stroke();D.circle(g,160,105,7,'#d97706');D.circle(g,230,105,7,'#d97706');D.text(g,c.t('t.switch')+': '+c.t(d.on?'v.closed':'v.open'),195,46,16);
+        g.strokeStyle='#64748b';g.lineWidth=5;g.beginPath();g.moveTo(360,120);g.lineTo(480,120);g.stroke();D.rr(g,385,96,70,48,18,'#f1d3a1','#a8763e',3);BANDS[OHMS[d.ri]].forEach((col,i)=>{g.fillStyle=col;g.fillRect(398+i*16,98,8,44)});D.text(g,c.t('resistor')+' '+OHMS[d.ri]+' Ω',420,72,16);
+        led(g,425,260,Math.min(1,I/20),d.burnt,time);D.text(g,'LED',425,215,15);
+        if(d.burnt)for(let i=0;i<3;i++){const y=225-((time*30+i*28)%80);D.circle(g,462+Math.sin(time*3+i)*10,y,8+i*3,'#94a3b855')}
+        B.draw(g,dt,time);
+        /* yellow dots: conventional current from + to − */
+        if(I>0){flow=(flow+dt*Math.min(1.6,.15+I/15))%1;
+          d.wires.forEach(([a,b])=>{const P=B.pos[a],Q=B.pos[b],M=[(P[0]+Q[0])/2,Math.max(P[1],Q[1])+38];
+            for(let i=0;i<5;i++){const u=(flow+i/5)%1,v=1-u;D.circle(g,v*v*P[0]+2*v*u*M[0]+u*u*Q[0],v*v*P[1]+2*v*u*M[1]+u*u*Q[1],5,'#fde047','#a16207',1.5)}});
+        }
+        D.text(g,c.t('wireHint'),300,422,15,'#5a3b16');
+      }
+    };
+  }
+};
+
+/* ---------- strings. Every mistake: encouragement + what a REAL circuit would do + hint ---------- */
+const shared={ar:{zn:'زنك',cu:'نحاس',pot0:'البطاطا أ',pot1:'البطاطا ب',pot2:'البطاطا ج',led:'مصباح LED',buzzer:'الجرس',battery:'البطارية',resistor:'المقاومة',left:'(الطرف الأيسر)',right:'(الطرف الأيمن)',connect:'صِل الآن:',allWired:'كل الأسلاك في مكانها!',wireHint:'وصّل الطرفين اللذين لهما اللون والرقم نفسه',insertHint:'ابدأ بغرس المعادن في البطاطا','v.on':'يعمل','v.off':'مطفأ','v.burnt':'محترق','v.bright':'ساطع','v.dim':'خافت','v.open':'مفتوح','v.closed':'مغلق'},
+ en:{zn:'Zinc',cu:'Copper',pot0:'potato A',pot1:'potato B',pot2:'potato C',led:'LED',buzzer:'Buzzer',battery:'Battery',resistor:'Resistor',left:'(left end)',right:'(right end)',connect:'Connect now:',allWired:'All wires are in place!',wireHint:'Join the two ends with the same colour and number',insertHint:'Start by inserting the metals','v.on':'on','v.off':'off','v.burnt':'burnt','v.bright':'bright','v.dim':'dim','v.open':'open','v.closed':'closed'},
+ fr:{zn:'Zinc',cu:'Cuivre',pot0:'patate A',pot1:'patate B',pot2:'patate C',led:'LED',buzzer:'Buzzer',battery:'Pile',resistor:'Résistance',left:'(bout gauche)',right:'(bout droit)',connect:'Relie :',allWired:'Tous les fils sont en place !',wireHint:'Relie les deux bouts de même couleur et même numéro',insertHint:'Plante d’abord les métaux','v.on':'marche','v.off':'éteint','v.burnt':'grillée','v.bright':'forte','v.dim':'faible','v.open':'ouvert','v.closed':'fermé'}};
+
+/* the two potato experiments share these lines */
+const potatoText={
+ ar:{safety:'المسمار حاد: اطلب من شخص كبير غرسه. لا نأكل البطاطا بعد التجربة، ولا نقترب أبدًا من مقابس الكهرباء.',
+   's.metals':'اغرس الزنك والنحاس','s.w1':'🟠 ① صِل البطاطا أ مع ب','s.w2':'🟢 ② صِل البطاطا ب مع ج',
+   't.metals':'مسامير ونحاس','r.volt':'الجهد','r.cells':'حبات متصلة',
+   'say.metals':'أحسنت! لكل سلك لون ورقم. اضغط الطرفين البرتقاليين رقم ① اللذين يومضان.',
+   'say.chain1':'رائع! حبتان معًا: 1.8 فولت. ابحث الآن عن اللون التالي.','say.chain2':'ممتاز! ثلاث حبات: 2.7 فولت.','say.oneLeg':'سلك واحد وصل! لا يمر التيار حتى يكتمل الطريق ذهابًا وإيابًا.',
+   'say.isWired':'هذا الطرف موصول وعليه ✓. انتقل إلى الطرفين اللذين يومضان.','say.already':'المعادن مغروسة بالفعل.',
+   'say.m_short':'لا بأس، محاولة جيدة! في الدائرة الحقيقية لو وصلت طرفي الحبة نفسها لضاعت طاقتها داخل السلك ولم يصل شيء إلى الجهاز. تلميح: السلك ينتقل من حبة إلى جارتها.',
+   'say.m_same':'اقتربت! في الدائرة الحقيقية لو وصلت + مع + أو − مع − لدفعت الحبتان عكس بعضهما وأُلغي جهدهما. تلميح: الأحمر + يذهب إلى الداكن −.',
+   'say.m_noPower':'فكرة جيدة أن تجرّب! لكن طرفي الجهاز معًا لا يعطيان شيئًا، فلا مصدر طاقة بينهما. تلميح: صِل الجهاز بالبطاطا.',
+   'say.m_middle':'قريب جدًا! في الدائرة الحقيقية هذا التوصيل لا يستفيد من الحبات الثلاث بالشكل الصحيح. تلميح: اتبع الرقم واللون نفسيهما.',
+   'say.m_other':'تفكير جيد! قد ينفع ترتيب آخر في الواقع، لكن لنتبع الألوان حتى لا نتوه. ابحث عن الطرفين اللذين يومضان.'},
+ en:{safety:'Nails are sharp: a grown-up pushes them in. Don’t eat the potatoes afterwards, and never touch wall sockets.',
+   's.metals':'Insert zinc and copper','s.w1':'🟠 ① Join potato A to B','s.w2':'🟢 ② Join potato B to C','t.metals':'Nails & copper','r.volt':'Voltage','r.cells':'Potatoes linked',
+   'say.metals':'Well done! Each wire has a colour and a number. Tap the two blinking orange ① ends.','say.chain1':'Great! Two potatoes: 1.8 V. Find the next colour.','say.chain2':'Excellent! Three potatoes: 2.7 V.','say.oneLeg':'One wire is in! Current flows only when the path goes there and back.','say.isWired':'That end has a ✓. Move on to the blinking pair.','say.already':'The metals are already in.',
+   'say.m_short':'Good try! In a real circuit, joining one potato’s own ends would waste its energy in the wire. Hint: go from one potato to its neighbour.','say.m_same':'So close! In a real circuit, + to + or − to − makes the potatoes push against each other and cancel. Hint: red + goes to dark −.','say.m_noPower':'Nice experiment! But the two ends of the device alone have no power source. Hint: join it to the potatoes.','say.m_middle':'Very close! A real circuit wired like this wouldn’t use all three potatoes properly. Hint: match number and colour.','say.m_other':'Good thinking! Another order may work in real life, but let’s follow the colours. Look for the blinking pair.'},
+ fr:{safety:'Les clous piquent : un adulte les plante. On ne mange pas les patates, on ne touche jamais les prises.',
+   's.metals':'Planter zinc et cuivre','s.w1':'🟠 ① Relier les patates A et B','s.w2':'🟢 ② Relier les patates B et C','t.metals':'Clous et cuivre','r.volt':'Tension','r.cells':'Patates reliées',
+   'say.metals':'Bravo ! Chaque fil a une couleur et un numéro. Touche les deux bouts orange ① qui clignotent.','say.chain1':'Super ! Deux patates : 1,8 V. Cherche la couleur suivante.','say.chain2':'Excellent ! Trois patates : 2,7 V.','say.oneLeg':'Un fil est posé ! Il faut un aller et un retour.','say.isWired':'Ce bout a un ✓. Passe à la paire qui clignote.','say.already':'Les métaux sont plantés.',
+   'say.m_short':'Bel essai ! En vrai, relier les deux bouts d’une patate gaspille son énergie. Indice : va d’une patate à sa voisine.','say.m_same':'Presque ! En vrai, + avec + s’annulent. Indice : rouge + vers sombre −.','say.m_noPower':'Bonne idée d’essayer ! Sans patate, pas d’énergie. Indice : relie l’appareil aux patates.','say.m_middle':'Tout près ! En vrai, les trois patates ne serviraient pas bien. Indice : même numéro, même couleur.','say.m_other':'Bien pensé ! Un autre ordre peut marcher, mais suivons les couleurs.'}};
+function potatoStrings(lang,id,own){const o={};Object.entries({...potatoText[lang],...own}).forEach(([k,v])=>o[id+'.'+k]=v);return o}
+const ledOwn={
+ ar:{title:'بطاطا تضيء مصباحًا',badge:'أنت مهندس البطاريات!',intro:'هل تضيء البطاطا مصباحًا؟ اغرس مسمار الزنك وقطعة النحاس في كل حبة.','s.w3':'🟣 ③ صِل + المصباح','s.w4':'🔵 ④ صِل − المصباح',
+   'say.works':'أضاء المصباح! في الواقع يكون ضوؤه خافتًا لأن تيار البطاطا ضعيف جدًا.','say.done':'بنيت بطارية بطاطا وأضأت بها مصباحًا!','say.m_revLed':'لا بأس! في الدائرة الحقيقية لو قلبت المصباح فلن يضيء، لأن LED يمرر التيار في اتجاه واحد. تلميح: + مع + عند المصباح.',
+   learn:['كل حبة مع زنك ونحاس تعطي نحو 0.9 فولت.','على التوالي تُجمع الجهود.','LED يعمل في اتجاه واحد.']},
+ en:{title:'Potato lights an LED',badge:'You are a battery engineer!',intro:'Can potatoes light a lamp? Put a zinc nail and copper in each one.','s.w3':'🟣 ③ Connect LED +','s.w4':'🔵 ④ Connect LED −','say.works':'The LED lights! In real life it glows faintly, since potato current is tiny.','say.done':'You lit an LED with potatoes!','say.m_revLed':'No worries! In a real circuit a backwards LED stays dark, because it passes current one way. Hint: at the LED, + goes to +.',learn:['Each potato cell gives about 0.9 V.','In series, voltages add.','An LED works one way only.']},
+ fr:{title:'La patate allume une LED',badge:'Tu es ingénieur en piles !',intro:'Les patates peuvent-elles allumer une lampe ? Plante zinc et cuivre.','s.w3':'🟣 ③ Relier LED +','s.w4':'🔵 ④ Relier LED −','say.works':'La LED s’allume ! En vrai elle brille faiblement.','say.done':'Tu as allumé une LED avec des patates !','say.m_revLed':'Pas grave ! En vrai, une LED à l’envers reste éteinte. Indice : + avec +.',learn:['Chaque patate : environ 0,9 V.','En série, les tensions s’ajoutent.','La LED a un sens.']}};
+const buzOwn={
+ ar:{title:'بطاطا تشغّل جرسًا',badge:'أنت موسيقار البطاطا!',intro:'الآن جهاز واحد جديد: الجرس. اغرس المعادن أولًا.','s.w3':'🟣 ③ صِل + الجرس','s.w4':'🔵 ④ صِل − الجرس',
+   'say.works':'الجرس يرن! في الواقع قد يكون صوته خافتًا جدًا أو لا يُسمع، لأن تيار البطاطا ضعيف.','say.done':'أكملت دائرة الجرس!','say.m_revBuz':'لا بأس! في الدائرة الحقيقية الجرس ذو القطبين لا يعمل غالبًا إذا قُلب. تلميح: + مع + عند الجرس.',
+   learn:['الدائرة نفسها تشغّل أجهزة مختلفة.','للجرس قطب موجب وقطب سالب.','الطاقة تأتي من تفاعل الزنك.']},
+ en:{title:'Potato sounds a buzzer',badge:'You are a potato musician!',intro:'One new device this time: a buzzer. Insert the metals first.','s.w3':'🟣 ③ Connect buzzer +','s.w4':'🔵 ④ Connect buzzer −','say.works':'The buzzer sounds! In real life it may be very faint or silent, as potato current is tiny.','say.done':'Buzzer circuit complete!','say.m_revBuz':'No worries! A real polarised buzzer usually stays silent backwards. Hint: at the buzzer, + goes to +.',learn:['The same circuit can run different devices.','A buzzer has + and −.','Energy comes from the zinc reacting.']},
+ fr:{title:'La patate fait sonner',badge:'Tu es musicien patate !',intro:'Un seul appareil : le buzzer. Plante d’abord les métaux.','s.w3':'🟣 ③ Relier buzzer +','s.w4':'🔵 ④ Relier buzzer −','say.works':'Le buzzer sonne ! En vrai il peut être très faible ou muet.','say.done':'Circuit du buzzer terminé !','say.m_revBuz':'Pas grave ! En vrai, à l’envers il reste souvent muet. Indice : + avec +.',learn:['Le même circuit alimente d’autres appareils.','Le buzzer a un + et un −.','L’énergie vient du zinc.']}};
+
+const circuitText={
+ ar:{title:'ملعب المفتاح والمقاومة',badge:'أنت حارس الدوائر!',safety:'نجرّب بالبطاريات الصغيرة فقط. كهرباء المنزل خطيرة جدًا ولا نلمسها أبدًا.',
+   intro:'سنبني حلقة سلكًا بعد سلك. اضغط الطرفين البرتقاليين رقم ① اللذين يومضان.',
+   's.w1':'🟠 ① البطارية ← المفتاح','s.w2':'🟢 ② المفتاح ← المقاومة','s.w3':'🟣 ③ المقاومة ← المصباح','s.w4':'🔵 ④ المصباح ← البطارية','s.on':'أغلق المفتاح','s.dim':'خفّت الضوء بمقاومة كبيرة','s.danger':'اكتشف خطر المقاومة الصغيرة','s.fix':'أصلح الدائرة (220 Ω)',
+   't.switch':'المفتاح','t.newled':'مصباح جديد','t.res':'قيمة المقاومة','r.batt':'البطارية','r.res':'المقاومة','r.cur':'التيار','r.led':'المصباح',
+   'say.good':'أحسنت! السلك في مكانه. تابع إلى اللون التالي.','say.wired':'اكتملت الحلقة! اضغط على المفتاح.','say.isWired':'هذا الطرف موصول وعليه ✓. انتقل إلى الطرفين اللذين يومضان.',
+   'say.m_batShort':'توقف لطيف! في الدائرة الحقيقية وصل قطبي البطارية مباشرة «قصر»: يسخن السلك والبطارية وقد يحرقان يدك. تلميح: يجب أن يمر السلك من البطارية إلى المفتاح.',
+   'say.m_noRes':'لا بأس! في الدائرة الحقيقية وصل المصباح بالبطارية دون مقاومة قد يحرقه. تلميح: المقاومة هي حارس المصباح.',
+   'say.m_ledBack':'محاولة جيدة! في الدائرة الحقيقية المصباح المقلوب لا يضيء، وقد يتلف مع 6 فولت. تلميح: + المصباح من جهة المقاومة.',
+   'say.m_swSame':'فكرة ذكية، لكن في الدائرة الحقيقية وصل طرفي المفتاح يتجاوزه، فلا يستطيع إطفاء المصباح. تلميح: اتبع اللون الذي يومض.',
+   'say.m_resSame':'قريب! في الدائرة الحقيقية وصل طرفي المقاومة يلغي حمايتها فيحترق المصباح. تلميح: اتبع اللون الذي يومض.',
+   'say.m_ledSame':'لا بأس! في الدائرة الحقيقية وصل طرفي المصباح يجعل التيار يتجاوزه فلا يضيء.',
+   'say.m_skipSwitch':'تفكير جيد! لكن في الدائرة الحقيقية تجاوز المفتاح يعني أنك لن تستطيع إطفاء المصباح. تلميح: البطارية أولًا إلى المفتاح.',
+   'say.m_order':'اقتربت! قد ينفع ترتيب آخر في الواقع، لكن لنتبع الألوان حتى لا نتوه. ابحث عن الطرفين اللذين يومضان.',
+   'say.on':'التيار يسير، والنقاط الصفراء تمثّله. جرّب الآن مقاومة 1000 Ω أو أكثر.','say.dim':'المقاومة الكبيرة تخفّت الضوء. ماذا لو اخترنا 47 Ω؟ جرّب بأمان، فهذه محاكاة.',
+   'say.burn':'اكتشاف مهم! في الدائرة الحقيقية المقاومة الصغيرة تمرر تيارًا كبيرًا، فيسخن المصباح ويتلف للأبد. اختر 220 Ω ثم مصباحًا جديدًا.',
+   'say.predict':'خمّن قبل أن تشغّل: ماذا يحدث للتيار مع مقاومة صغيرة؟','say.newled':'مصباح جديد! أبقِ المقاومة 220 Ω والمفتاح مغلقًا.','say.changeR':'خطوة صغيرة أولًا: ارفع المقاومة إلى 220 Ω كي لا يحترق المصباح الجديد.',
+   'say.fixed':'ممتاز! 220 Ω تعطي ضوءًا قويًا وآمنًا.','say.ledOk':'المصباح سليم.','say.off':'المفتاح مفتوح: الحلقة مقطوعة فلا يمر تيار.','say.open':'لم تكتمل الحلقة بعد. تابع الألوان وستصل!','say.done':'تعرف الآن كيف تحمي المقاومة المصباح!',
+   learn:['لا يمر التيار إلا في حلقة مغلقة.','مقاومة أكبر تعني تيارًا أقل وضوءًا أخفت.','المقاومة تحمي LED من الاحتراق.']},
+ en:{title:'Switch & Resistor Playground',badge:'You are a circuit guardian!',safety:'Only experiment with small batteries. Mains electricity is very dangerous; never touch it.',intro:'We’ll build a loop one wire at a time. Tap the two blinking orange ① ends.',
+   's.w1':'🟠 ① Battery → switch','s.w2':'🟢 ② Switch → resistor','s.w3':'🟣 ③ Resistor → LED','s.w4':'🔵 ④ LED → battery','s.on':'Close the switch','s.dim':'Dim it with a big resistor','s.danger':'Discover the small-resistor danger','s.fix':'Repair it (220 Ω)','t.switch':'Switch','t.newled':'New LED','t.res':'Resistor value','r.batt':'Battery','r.res':'Resistor','r.cur':'Current','r.led':'LED',
+   'say.good':'Nice! That wire is in. On to the next colour.','say.wired':'The loop is complete! Tap the switch.','say.isWired':'That end has a ✓. Move on to the blinking pair.',
+   'say.m_batShort':'Gentle stop! In a real circuit, joining the battery poles is a short: wire and battery heat up and can burn you. Hint: the battery goes to the switch.','say.m_noRes':'No worries! A real LED wired straight to the battery can burn out. Hint: the resistor is its guard.','say.m_ledBack':'Good try! A real LED backwards stays dark and may be damaged at 6 V. Hint: LED + faces the resistor.','say.m_swSame':'Clever, but in a real circuit this bypasses the switch, so it can’t turn the LED off. Follow the blinking colour.','say.m_resSame':'Close! In a real circuit this bypasses the resistor and the LED burns. Follow the blinking colour.','say.m_ledSame':'No worries! In a real circuit the current would skip the LED, so it stays dark.','say.m_skipSwitch':'Good thinking! But skipping the switch means you can’t turn the LED off. Hint: battery to switch first.','say.m_order':'So close! Another order may work in real life, but let’s follow the colours.',
+   'say.on':'Current flows; the yellow dots show it. Now try 1000 Ω or more.','say.dim':'A big resistor dims the light. What about 47 Ω? Try safely; it’s a simulation.','say.burn':'Big discovery! In a real circuit a small resistor lets too much current through and the LED is damaged for good. Pick 220 Ω, then a new LED.','say.predict':'Guess first: what happens to the current with a small resistor?','say.newled':'New LED! Keep 220 Ω and the switch closed.','say.changeR':'One small step first: raise to 220 Ω so the new LED survives.','say.fixed':'Great! 220 Ω is bright and safe.','say.ledOk':'The LED is fine.','say.off':'Switch open: no current.','say.open':'The loop isn’t complete yet. Follow the colours and you’ll get there!','say.done':'You know how a resistor protects an LED!',
+   learn:['Current needs a closed loop.','More resistance, less current.','A resistor protects the LED.']},
+ fr:{title:'Interrupteur et résistance',badge:'Tu es gardien des circuits !',safety:'Uniquement de petites piles. Le courant de la maison est très dangereux.',intro:'Construisons la boucle fil après fil. Touche les bouts orange ① qui clignotent.',
+   's.w1':'🟠 ① Pile → interrupteur','s.w2':'🟢 ② Interrupteur → résistance','s.w3':'🟣 ③ Résistance → LED','s.w4':'🔵 ④ LED → pile','s.on':'Fermer l’interrupteur','s.dim':'Baisser la lumière','s.danger':'Découvrir le danger','s.fix':'Réparer (220 Ω)','t.switch':'Interrupteur','t.newled':'LED neuve','t.res':'Résistance','r.batt':'Pile','r.res':'Résistance','r.cur':'Courant','r.led':'LED',
+   'say.good':'Bien ! Couleur suivante.','say.wired':'Boucle complète ! Touche l’interrupteur.','say.isWired':'Ce bout a un ✓. Passe à la paire qui clignote.',
+   'say.m_batShort':'Doucement ! En vrai c’est un court-circuit : fil et pile chauffent et peuvent brûler. Indice : la pile va à l’interrupteur.','say.m_noRes':'Pas grave ! En vrai la LED pourrait griller sans résistance.','say.m_ledBack':'Bel essai ! En vrai une LED à l’envers reste éteinte et peut s’abîmer.','say.m_swSame':'En vrai, cela contourne l’interrupteur : impossible d’éteindre.','say.m_resSame':'En vrai, la résistance serait contournée et la LED grillerait.','say.m_ledSame':'En vrai, le courant éviterait la LED.','say.m_skipSwitch':'Sans passer par l’interrupteur, impossible d’éteindre.','say.m_order':'Presque ! Suivons les couleurs.',
+   'say.on':'Le courant passe. Essaie 1000 Ω ou plus.','say.dim':'La lumière faiblit. Et 47 Ω ? C’est simulé, essaie.','say.burn':'Grande découverte ! En vrai, trop de courant abîme la LED. Choisis 220 Ω puis une LED neuve.','say.predict':'Devine d’abord : quel courant avec une petite résistance ?','say.newled':'LED neuve ! Garde 220 Ω.','say.changeR':'Mets d’abord 220 Ω.','say.fixed':'Super ! 220 Ω : lumineux et sûr.','say.ledOk':'La LED va bien.','say.off':'Interrupteur ouvert.','say.open':'La boucle n’est pas finie. Suis les couleurs !','say.done':'La résistance protège la LED !',
+   learn:['Il faut une boucle fermée.','Plus de résistance, moins de courant.','La résistance protège la LED.']}};
+
+const i18n={};
+for(const L of['ar','en','fr']){
+  i18n[L]={...shared[L],...potatoStrings(L,'potato',ledOwn[L]),...potatoStrings(L,'buzzer',buzOwn[L])};
+  Object.entries(circuitText[L]).forEach(([k,v])=>i18n[L]['circuit.'+k]=v);
+}
+window.Faeq.registerLab({id:'electronics',i18n,experiments:[potatoExp('potato','🥔','led'),potatoExp('buzzer','🔔','buzzer'),circuit]});
+})();
+</script>
+
+<!-- ===================== LAB 3: NETWORKS & SAFE CYBER DEFENSE ===================== -->
+<style>
+.urls{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.url{width:100%;direction:ltr;text-align:left;font-family:ui-monospace,monospace;overflow-wrap:anywhere}
+.field{grid-column:1/-1;width:100%;padding:8px 10px;border:2px solid var(--line);border-radius:var(--r-md);background:#fff;margin-bottom:8px}
+</style>
+<script>
+(function(){
+"use strict";
+/* Everything here is a pretend simulation: no network requests, no real addresses, no attack code. */
+const {Draw:D}=window.Faeq;
+/* CIA triad badges: light up the idea that the current step is about */
+function cia(g,c,on){
+  [['c',130,'#2457e6'],['i',300,'#0f8a5f'],['a',470,'#d97706']].forEach(([k,x,col])=>{
+    D.rr(g,x-75,400,150,32,16,on===k?col:'#fff',col,3);D.text(g,c.t('cia.'+k),x,417,15,on===k?'#fff':col)});
+}
+function box(g,x,y,icon,label,glow){D.rr(g,x-48,y-42,96,84,18,'#fff',glow||'#4a78b8',glow?6:3);D.text(g,icon,x,y-6,38);D.text(g,label,x,y+58,14)}
+
+/* ---------- 1. Packet journey & firewall ---------- */
+const packets={
+  id:'packets',icon:'📦',steps:['send','intruder','rule','block','all','restore'],
+  data:()=>({stranger:false,all:false,ok:0,stopped:0,breach:false,focus:null}),
+  mount(c){
+    const d=c.data;let p=null;
+    const X=[60,215,380,535];
+    const send=kind=>{if(p)return;p={kind,t:0};c.sfx('ping')};
+    c.addTool('good','✉️',c.t('t.good'),()=>send('good'));
+    c.addTool('bad','👾',c.t('t.bad'),()=>send('bad'));
+    c.addTool('stranger','🚫',c.t('t.stranger'),()=>{d.stranger=!d.stranger;c.sfx('click');if(d.stranger&&c.step()==='rule'){c.complete('rule');d.focus='i';c.say('rule','excited')}else c.say(d.stranger?'ruleOn':'ruleOff',d.stranger?'curious':'cautious');c.sync()});
+    c.addTool('all','🧱',c.t('t.all'),()=>{d.all=!d.all;c.sfx('click');c.say(d.all?'allOn':'allOff',d.all?'cautious':'curious');c.sync()});
+    function arrive(){
+      const s=c.step();
+      if(p.kind==='good'){
+        d.ok++;c.sfx('chime');
+        if(s==='send'){c.complete('send');d.focus='c';c.say('sent','celebrating')}
+        else if(s==='restore'&&!d.all){c.complete('restore');d.focus='a';c.say('restored','celebrating')}
+        else c.say('delivered','excited');
+      }else{
+        d.breach=true;c.sfx('alert');
+        if(s==='intruder'){c.complete('intruder');d.focus='c';c.say('breach','cautious')}else c.say('breachAgain','cautious');
+      }
+    }
+    function stopped(){
+      d.stopped++;c.sfx('snap');const s=c.step();
+      if(p.kind==='bad'){d.breach=false;if(s==='block'){c.complete('block');d.focus='i';c.say('blocked','celebrating')}else c.say('stopped','excited')}
+      else{if(s==='all'){c.complete('all');d.focus='a';c.say('tooMuch','cautious')}else c.say('goodBlocked','cautious')}
+    }
+    return{
+      sync(){
+        c.tools.stranger.classList.toggle('done',d.stranger);c.tools.all.classList.toggle('done',d.all);
+        const s=c.step();
+        c.point({send:'good',intruder:'bad',rule:'stranger',block:d.stranger?'bad':'stranger',all:d.all?'good':'all',restore:d.all?'all':'good'}[s]||null);
+        c.readouts([[c.t('r.fw'),c.t(d.all?'v.all':d.stranger?'v.smart':'v.open')],[c.t('r.ok'),d.ok],[c.t('r.stopped'),d.stopped],[c.t('r.server'),c.t(d.breach?'v.alarm':'v.safe')]]);
+      },
+      draw(g,dt,time){
+        g.strokeStyle='#94a3b8';g.lineWidth=6;g.setLineDash([10,10]);g.lineDashOffset=-time*25;g.beginPath();g.moveTo(X[0],200);g.lineTo(X[3],200);g.stroke();g.setLineDash([]);
+        box(g,X[0],200,'💻',c.t('n.laptop'));box(g,X[1],200,'📶',c.t('n.router'));
+        box(g,X[2],200,'🧱',c.t('n.fw'),d.all?'#c81e3a':d.stranger?'#0f8a5f':null);
+        box(g,X[3],200,d.breach?'🚨':'🗄️',c.t('n.server'),d.breach&&Math.sin(time*10)>0?'#c81e3a':null);
+        if(p){
+          p.t+=dt/2.4;const x=X[0]+(X[3]-X[0])*p.t,block=d.all||(p.kind==='bad'&&d.stranger);
+          if(block&&x>=X[2]-55){stopped();p=null;c.sync()}
+          else if(p.t>=1){arrive();p=null;c.sync()}
+          else{const col=p.kind==='good'?'#0f8a5f':'#c81e3a';D.rr(g,x-28,100,56,40,8,'#fff',col);D.text(g,p.kind==='good'?'✉️':'👾',x,121,22);g.strokeStyle=col;g.lineWidth=2;g.beginPath();g.moveTo(x,140);g.lineTo(x,196);g.stroke();D.circle(g,x,200,8,col);
+            D.text(g,c.t(p.kind==='good'?'from.kid':'from.unknown'),x,82,14,col)}
+        }
+        D.rr(g,60,300,480,70,16,'#fff','#cfe0f5',3);
+        D.text(g,c.t('rules')+':',300,320,15);
+        D.text(g,d.all?c.t('rule.all'):d.stranger?c.t('rule.stranger'):c.t('rule.none'),300,348,17,d.all?'#c81e3a':d.stranger?'#0f8a5f':'#64748b');
+        cia(g,c,d.focus);
+      }
+    };
+  }
+};
+
+/* ---------- 2. Passwords, rate limits, 2FA ---------- */
+const COMMON=['123456','12345678','123456789','password','qwerty','111111','abc123','banana123','123123'];
+/* rough teaching estimate only */
+function rate(pw){
+  if(!pw)return{score:0,guesses:0};
+  if(COMMON.includes(pw.toLowerCase()))return{score:1,guesses:100};
+  let pool=0;[[/[a-z]/,26],[/[A-Z]/,26],[/[0-9\u0660-\u0669]/,10],[/[\u0621-\u064A]/,28],[/[^a-zA-Z0-9\u0621-\u064A\u0660-\u0669]/,30]].forEach(([r,n])=>{if(r.test(pw))pool+=n});
+  if(/^(.)\1*$/.test(pw))return{score:1,guesses:1000};
+  const guesses=Math.pow(pool,[...pw].length);
+  return{score:guesses<1e8?1:guesses<1e11?2:guesses<1e15?3:4,guesses};
+}
+function span(c,guesses){const s=guesses/1e6;return s<1?c.t('time.instant'):s<3600?c.t('time.minutes'):s<86400*30?c.t('time.days'):s<86400*365*100?c.t('time.years'):c.t('time.ages')}
+const password={
+  id:'password',icon:'🔐',steps:['weak','crack','strong','lock','twofa'],
+  data:()=>({score:0,time:'',lock:false,two:false,result:null,focus:null}),
+  mount(c){
+    const d=c.data;let pw='',run=null;   /* typed text stays in memory only, never saved */
+    const note=document.createElement('p');note.className='hint';note.textContent=c.t('noReal');
+    const inp=document.createElement('input');inp.className='field';inp.id='pwField';inp.type='text';inp.autocomplete='off';inp.spellcheck=false;inp.maxLength=40;inp.placeholder=c.t('type');inp.setAttribute('aria-label',c.t('type'));inp.dir='auto';
+    c.addNode(note);c.addNode(inp);
+    function set(v,spoken){
+      pw=v;const r=rate(v);d.score=r.score;d.time=v?span(c,r.guesses):'';d.result=null;run=null;
+      const s=c.step();
+      if(s==='weak'&&r.score===1&&v.length>=4){c.complete('weak');d.focus='c';c.say('weak','cautious')}
+      else if(s==='strong'&&r.score===4){c.complete('strong');d.focus='c';c.say('strong','celebrating')}
+      else if(spoken&&v)c.say('s'+r.score,r.score<3?'cautious':'excited');
+      c.sync();
+    }
+    inp.addEventListener('input',()=>set(inp.value,false));
+    inp.addEventListener('change',()=>set(inp.value,true));
+    const sample=v=>{inp.value=v;set(v,true)};
+    c.addTool('ex1','🍌',c.t('t.weak'),()=>{c.sfx('click');sample('banana123')});
+    c.addTool('ex2','🌴',c.t('t.strong'),()=>{c.sfx('click');sample(c.t('phrase'))});
+    c.addTool('attack','🤖',c.t('t.attack'),()=>{if(run)return;if(!pw){c.say('empty','curious');return}run={t:0};d.result=null;c.say('attacking','curious');c.sfx('ping')});
+    c.addTool('lock','⏱️',c.t('t.lock'),()=>{d.lock=!d.lock;run=null;d.result=null;c.sfx('click');c.say(d.lock?'lockOn':'lockOff',d.lock?'curious':'cautious');c.sync()});
+    c.addTool('two','📱',c.t('t.two'),()=>{d.two=!d.two;c.sfx('click');c.say(d.two?'twoOn':'twoOff','curious');c.sync()});
+    c.addTool('leak','🕵️',c.t('t.leak'),()=>{run=null;const s=c.step();
+      if(d.two){d.result='code';c.sfx('snap');if(s==='twofa'){c.complete('twofa');d.focus='c';c.say('twofa','celebrating')}else c.say('codeStop','excited')}
+      else{d.result='open';c.sfx('alert');c.say('leakOpen','cautious')}c.sync()});
+    function finish(){
+      const s=c.step();
+      if(d.lock){d.result='locked';c.sfx('snap');if(s==='lock'){c.complete('lock');d.focus='a';c.say('locked','celebrating')}else c.say('lockedAgain','excited')}
+      else if(d.score===1){d.result='cracked';c.sfx('alert');if(s==='crack'){c.complete('crack');d.focus='c';c.say('cracked','cautious')}else c.say('crackedAgain','cautious')}
+      else{d.result='held';c.sfx('chime');c.say('held','excited')}
+    }
+    return{
+      sync(){
+        ['lock','two'].forEach(k=>c.tools[k].classList.toggle('done',d[k]));
+        const s=c.step();c.point({weak:'ex1',crack:d.lock?'lock':'attack',strong:'ex2',lock:d.lock?'attack':'lock',twofa:d.two?'leak':'two'}[s]||null);
+        c.readouts([[c.t('r.strength'),c.t('v.s'+d.score)],[c.t('r.time'),d.time||'—'],[c.t('r.lock'),c.t(d.lock?'v.on':'v.off')],[c.t('r.two'),c.t(d.two?'v.on':'v.off')]]);
+      },
+      draw(g,dt,time){
+        const COL=['#cbd5e1','#c81e3a','#ea7a0c','#65a30d','#0f8a5f'];
+        for(let i=1;i<=4;i++)D.rr(g,100+(i-1)*102,40,94,18,9,d.score>=i?COL[d.score]:'#e2e8f0');
+        D.text(g,c.t('v.s'+d.score),300,82,20,d.score?COL[d.score]:'#64748b');
+        if(run){run.t+=dt;if(run.t>=2.6){run=null;finish();c.sync()}}
+        const open=d.result==='cracked'||d.result==='open';
+        D.text(g,open?'🔓':'🔒',300,190,100);
+        D.text(g,'🤖',90,200+(run?Math.sin(time*14)*8:0),56);D.text(g,c.t('pretend'),90,250,13,'#64748b');
+        if(run){const n=d.lock?Math.min(5,Math.ceil(run.t*2)):Math.floor(run.t*384000);D.text(g,c.t('tries')+': '+n,300,285,22);for(let i=0;i<6;i++){const u=(time*(d.lock?.5:2)+i/6)%1;D.text(g,'🔑',130+u*110,195+Math.sin(i*2)*24,22)}}
+        else if(d.result){D.rr(g,120,262,360,50,16,open?'#fde8ec':'#e5f7ee',open?'#c81e3a':'#0f8a5f',3);D.text(g,c.t('res.'+d.result),300,288,18,open?'#c81e3a':'#0f8a5f')}
+        if(d.two){D.rr(g,470,140,90,110,14,'#fff','#2457e6');D.text(g,'📱',515,180,38);D.text(g,'• • • •',515,224,18)}
+        D.text(g,c.t('rateNote'),300,355,13,'#64748b');
+        cia(g,c,d.focus);
+      }
+    };
+  }
+};
+
+/* ---------- 3. Phishing spotter & patching. All addresses use the reserved .example ending. ---------- */
+const URLS=[
+  ['https://school.example/homework','https://schoo1.example/homework'],
+  ['https://games.example/login','https://games.example.free-prize.example/login'],
+  ['https://library.example/books','https://library-example.gift-win.example/books']];
+const phish={
+  id:'phish',icon:'🎣',steps:['url1','url2','url3','scan','patch','close'],
+  data:()=>({round:0,score:0,found:false,pass:false,closed:false,focus:null}),
+  mount(c){
+    const d=c.data;let shown=null;
+    const box1=document.createElement('div');box1.className='urls';c.addNode(box1);
+    function links(){
+      if(shown===d.round)return;shown=d.round;box1.replaceChildren();
+      if(d.round>=3)return;
+      const [good,bad]=URLS[d.round],pair=d.round===1?[bad,good]:[good,bad];
+      const q=document.createElement('p');q.className='hint url-q';q.style.gridColumn='1/-1';q.textContent=c.t('pick');box1.append(q);
+      pair.forEach(u=>{const b=document.createElement('button');b.type='button';b.className='url';b.textContent=u;if(u===good)b.dataset.safe='1';
+        b.onclick=()=>{if(u===good){const r=d.round++;d.score++;c.sfx('chime');c.complete('url'+(r+1));d.focus=r===1?'c':'i';c.say('url'+(r+1),'celebrating')}else{c.sfx('alert');c.say('bad'+(d.round+1),'cautious')}c.sync()};
+        box1.append(b)});
+    }
+    const gate=()=>{if(d.round<3){c.say('linksFirst','curious');return true}return false};
+    c.addTool('scan','🔍',c.t('t.scan'),()=>{if(gate())return;d.found=true;c.sfx('ping');if(c.step()==='scan'){c.complete('scan');d.focus='i';c.say('found','cautious')}else c.say(d.closed?'allClosed':'found','curious');c.sync()});
+    c.addTool('patch','🩹',c.t('t.patch'),()=>{if(gate())return;if(!d.found){c.say('scanFirst','curious');return}if(d.pass){c.say('already','curious');return}d.pass=true;c.sfx('pop');c.complete('patch');d.focus='i';c.say('patched','excited');c.sync()});
+    c.addTool('closeport','🚪',c.t('t.close'),()=>{if(gate())return;if(!d.pass){c.say(d.found?'patchFirst':'scanFirst','curious');return}if(d.closed){c.say('already','curious');return}d.closed=true;c.sfx('snap');c.complete('close');d.focus='a';c.say('closed','celebrating');c.sync()});
+    return{
+      sync(){
+        links();
+        c.point({scan:'scan',patch:'patch',close:'closeport'}[c.step()]||null);
+        ['scan','patch','closeport'].forEach((k,i)=>c.tools[k].classList.toggle('done',[d.found,d.pass,d.closed][i]));
+        c.readouts([[c.t('r.links'),d.score+' / 3'],[c.t('r.pass'),c.t(d.pass?'v.changed':'v.default')],[c.t('r.port'),d.found?c.t(d.closed?'v.closed':'v.open'):'?'],[c.t('r.lamp'),c.t(d.closed&&d.pass?'v.safe':'v.risk')]]);
+      },
+      draw(g,dt,time){
+        if(d.round<3){
+          D.rr(g,50,50,500,300,18,'#fff','#4a78b8');D.rr(g,50,50,500,54,[18,18,0,0],'#e6f0ff');
+          ['#f87171','#fbbf24','#34d399'].forEach((col,i)=>D.circle(g,76+i*20,77,6,col));
+          D.text(g,'🎣',300+Math.sin(time*2)*14,180,70);D.text(g,c.t('round')+' '+(d.round+1)+' / 3',300,255,22);D.text(g,c.t('look'),300,300,15,'#475577');
+        }else{
+          D.text(g,'💡',300,150+Math.sin(time*2)*4,110);
+          if(d.closed){const r=g.createRadialGradient(300,145,30,300,145,140);r.addColorStop(0,'#fde04766');r.addColorStop(1,'#fde04700');D.circle(g,300,145,140,r)}
+          D.text(g,c.t('lamp'),300,235,18);
+          if(d.found){D.rr(g,430,90,110,150,12,d.closed?'#0f8a5f':'#fde8ec',d.closed?'#065f46':'#c81e3a');D.text(g,d.closed?'🔒':'🚪',485,155,48);D.text(g,c.t('port'),485,215,14,d.closed?'#fff':'#c81e3a');
+            if(!d.closed)D.text(g,'👀',405,165+Math.sin(time*3)*10,34)}
+          D.rr(g,60,90,110,150,12,d.pass?'#e5f7ee':'#fff7da',d.pass?'#0f8a5f':'#d97706');D.text(g,d.pass?'🗝️':'⚠️',115,150,44);D.text(g,c.t(d.pass?'v.changed':'v.default'),115,215,14);
+          D.text(g,c.t('mine'),300,330,15,'#475577');
+        }
+        cia(g,c,d.focus);
+      }
+    };
+  }
+};
+
+const ar={
+ 'packets.title':'رحلة الحزم وجدار الحماية','packets.badge':'أنت حارس الشبكة!',
+ 'packets.safety':'لا تغيّر إعدادات جهاز التوجيه (الراوتر) في بيتك إلا مع شخص كبير.',
+ 'packets.intro':'الرسالة تسافر على شكل «حزم»: من حاسوبك إلى الراوتر ثم الخادم. أرسل حزمة الواجب!',
+ 'packets.s.send':'أرسل حزمة الواجب','packets.s.intruder':'راقب حزمة مشبوهة','packets.s.rule':'فعّل قاعدة الحماية','packets.s.block':'أوقف الحزمة المشبوهة','packets.s.all':'جرّب «احجب كل شيء»','packets.s.restore':'أعد الخدمة بأمان',
+ 'packets.t.good':'حزمة الواجب','packets.t.bad':'حزمة مشبوهة','packets.t.stranger':'احجب المجهولين','packets.t.all':'احجب كل شيء',
+ 'packets.say.sent':'وصلت! السرية (Confidentiality): لا يقرأ الرسالة إلا من أُرسلت إليه، ويساعد التشفير على ذلك. أرسل الآن الحزمة المشبوهة.',
+ 'packets.say.delivered':'وصلت الحزمة إلى الخادم.','packets.say.breach':'دخلت حزمة من مجهول! قد تطّلع على ما ليس لها، وهذا خطر على السرية. فعّل «احجب المجهولين».','packets.say.breachAgain':'دخلت الحزمة المشبوهة مرة أخرى. فعّل القاعدة.',
+ 'packets.say.rule':'جدار الحماية يفحص كل حزمة حسب قواعد. أرسل الحزمة المشبوهة من جديد.','packets.say.ruleOn':'القاعدة مفعّلة.','packets.say.ruleOff':'أوقفت القاعدة، فصار الباب مفتوحًا.',
+ 'packets.say.blocked':'أوقفها الجدار! السلامة (Integrity): نمنع من لا نعرفه من العبث بالبيانات أو تغييرها. جرّب الآن «احجب كل شيء».','packets.say.stopped':'أوقف الجدار الحزمة المشبوهة.',
+ 'packets.say.allOn':'كل شيء محجوب. أرسل حزمة الواجب وانظر ماذا يحدث.','packets.say.allOff':'أزلت الحجب الشامل.',
+ 'packets.say.tooMuch':'حتى واجبك لم يصل! التوافر (Availability): يجب أن تبقى الخدمة متاحة لأصحابها. أزل الحجب الشامل.','packets.say.goodBlocked':'الحزمة المفيدة محجوبة أيضًا.',
+ 'packets.say.restored':'رائع! حماية ذكية: المشبوه محجوب والمفيد يمر.','packets.say.done':'فهمت مثلث الأمان: السرية والسلامة والتوافر!',
+ 'packets.learn':['البيانات تسافر على شكل حزم.','جدار الحماية يسمح أو يمنع حسب القواعد.','الأمان الجيد يحمي دون أن يعطّل الخدمة.'],
+ 'packets.r.fw':'الجدار','packets.r.ok':'حزم وصلت','packets.r.stopped':'حزم أوقفت','packets.r.server':'الخادم',
+ 'password.title':'قوة كلمة المرور والحماية','password.badge':'أنت خبير كلمات المرور!',
+ 'password.safety':'لا تكتب هنا كلمة مرورك الحقيقية، ولا تشاركها مع أحد غير والديك أو من يرعاك.',
+ 'password.intro':'ما الذي يجعل كلمة المرور قوية؟ جرّب المثال الضعيف أولًا.',
+ 'password.s.weak':'جرّب كلمة ضعيفة','password.s.crack':'شاهد التخمين يكسرها','password.s.strong':'اصنع عبارة قوية','password.s.lock':'فعّل القفل المؤقت','password.s.twofa':'أضف التحقق بخطوتين',
+ 'password.t.weak':'مثال ضعيف','password.t.strong':'مثال قوي','password.t.attack':'تخمين (محاكاة)','password.t.lock':'قفل بعد 5 محاولات','password.t.two':'تحقق بخطوتين','password.t.leak':'شخص عرف كلمتي',
+ 'password.say.weak':'banana123 كلمة شائعة، وهي من أول ما يُجرَّب. اضغط «تخمين».','password.say.cracked':'انكسرت فورًا! السرية ضاعت. اصنع الآن عبارة طويلة من كلمات لا علاقة بينها.',
+ 'password.say.strong':'ممتاز! الطول أقوى سلاح: عدة كلمات عشوائية يسهل عليك تذكّرها ويصعب تخمينها. لا تستخدم هذا المثال نفسه فقد صار معروفًا. فعّل القفل.',
+ 'password.say.locked':'توقف التخمين بعد 5 محاولات! القفل المؤقت يبطئ المهاجم، وصاحب الحساب يعود بعد قليل، وهذا يوازن بين الحماية والتوافر. فعّل الآن التحقق بخطوتين.',
+ 'password.say.twofa':'حتى لو عرف كلمتك، ينقصه الرمز الذي على هاتفك. طبقتان أفضل من واحدة! ولا ترسل الرمز لأحد.',
+ 'password.say.s0':'اكتب كلمة للتجربة.','password.say.s1':'ضعيفة جدًا. اجعلها أطول.','password.say.s2':'متوسطة. أضف كلمة أو كلمتين.','password.say.s3':'جيدة. زدها طولًا.','password.say.s4':'قوية!',
+ 'password.say.empty':'اكتب كلمة تجريبية أو اختر مثالًا.','password.say.attacking':'روبوت وهمي يخمّن… هذه محاكاة فقط.','password.say.lockOn':'القفل مفعّل: 5 محاولات ثم انتظار.','password.say.lockOff':'أزلت القفل.','password.say.twoOn':'التحقق بخطوتين مفعّل. اضغط «شخص عرف كلمتي».','password.say.twoOff':'أزلت الخطوة الثانية.',
+ 'password.say.leakOpen':'بدون خطوة ثانية يدخل من يعرف كلمتك! فعّل التحقق بخطوتين.','password.say.codeStop':'طُلب منه رمز لا يملكه.','password.say.lockedAgain':'أوقفه القفل.','password.say.crackedAgain':'انكسرت الكلمة الضعيفة مرة أخرى.','password.say.held':'لم ينجح التخمين في هذه المحاولة القصيرة.','password.say.done':'حساباتك الآن في أمان أكبر!',
+ 'password.learn':['العبارة الطويلة أقوى من كلمة قصيرة معقدة.','استخدم كلمة مختلفة لكل حساب.','التحقق بخطوتين طبقة حماية إضافية.'],
+ 'password.r.strength':'القوة','password.r.time':'زمن التخمين التقريبي','password.r.lock':'القفل','password.r.two':'خطوتان',
+ 'phish.title':'كشف الروابط المضللة وسد الثغرات','phish.badge':'أنت المحقق الرقمي!',
+ 'phish.safety':'لا تضغط رابطًا غريبًا، وأخبر شخصًا كبيرًا. نحمي أجهزتنا فقط، ولا نفحص أجهزة غيرنا دون إذن.',
+ 'phish.intro':'أي الرابطين هو الحقيقي؟ اقرأ اسم الموقع حرفًا حرفًا.',
+ 'phish.s.url1':'اكشف الرابط الأول','phish.s.url2':'اكشف الرابط الثاني','phish.s.url3':'اكشف الرابط الثالث','phish.s.scan':'افحص المصباح الذكي','phish.s.patch':'غيّر كلمة المرور وحدّثه','phish.s.close':'أغلق المنفذ المفتوح',
+ 'phish.t.scan':'افحص مصباحي','phish.t.patch':'تحديث وكلمة جديدة','phish.t.close':'أغلق المنفذ',
+ 'phish.say.url1':'صحيح! المزيف وضع الرقم 1 مكان الحرف l. السلامة: تأكد أن الموقع هو نفسه ولم يُقلَّد.','phish.say.url2':'أحسنت! اسم الموقع الحقيقي هو آخر جزء قبل أول «/». في المزيف كان free-prize.example. السرية: لا تكتب كلمة مرورك في موقع مقلّد.',
+ 'phish.say.url3':'رائع! وعود الجوائز علامة خطر، والقفل في https لا يعني أن الموقع صادق. الآن افحص المصباح الذكي.',
+ 'phish.say.bad1':'انظر جيدًا: هل هذا حرف l أم رقم 1؟','phish.say.bad2':'اقرأ الجزء الأخير قبل «/»: لمن هذا الموقع حقًا؟','phish.say.bad3':'هناك كلمات gift و win. إنه طُعم!',
+ 'phish.say.linksFirst':'لنحل الروابط أولًا.','phish.say.found':'في المصباح «منفذ تجريبي» مفتوح وكلمة مروره الأصلية. ابدأ بالتحديث وكلمة جديدة.','phish.say.allClosed':'الفحص سليم: لا منافذ مفتوحة.',
+ 'phish.say.patched':'التحديث يسد ثغرات معروفة، وكلمة المرور الجديدة تمنع الغرباء. أغلق الآن المنفذ.','phish.say.closed':'أُغلق الباب! التوافر: مصباحك يعمل لك، ولا يتحكم به غيرك.',
+ 'phish.say.scanFirst':'افحص أولًا لنعرف المشكلة.','phish.say.patchFirst':'حدّث وغيّر كلمة المرور أولًا.','phish.say.already':'فعلت ذلك بالفعل.','phish.say.done':'كشفت الفخاخ وسددت الثغرات!',
+ 'phish.learn':['اقرأ اسم الموقع بدقة قبل أن تضغط.','حدّث أجهزتك وغيّر كلمات المرور الأصلية.','أغلق ما لا تحتاج إليه.'],
+ 'phish.r.links':'روابط كُشفت','phish.r.pass':'كلمة المرور','phish.r.port':'المنفذ التجريبي','phish.r.lamp':'المصباح',
+ 'cia.c':'السرية','cia.i':'السلامة','cia.a':'التوافر','n.laptop':'حاسوبي','n.router':'الراوتر','n.fw':'جدار الحماية','n.server':'الخادم','from.kid':'من: حاسوبي','from.unknown':'من: مجهول',
+ rules:'قواعد الجدار','rule.none':'لا توجد قواعد','rule.stranger':'امنع أي مرسل مجهول','rule.all':'امنع كل الحزم','v.all':'يحجب الكل','v.smart':'حماية ذكية','v.open':'مفتوح','v.safe':'آمن','v.alarm':'إنذار','v.on':'مفعّل','v.off':'متوقف',
+ 'v.s0':'—','v.s1':'ضعيفة جدًا','v.s2':'متوسطة','v.s3':'جيدة','v.s4':'قوية','time.instant':'فورًا','time.minutes':'دقائق','time.days':'أيام','time.years':'سنوات','time.ages':'أكثر من قرن',
+ phrase:'جمل-يقرأ-تحت-المطر-٧',type:'اكتب كلمة تجريبية…',noReal:'⚠️ لا تكتب كلمة مرورك الحقيقية. ما تكتبه هنا لا يُحفظ.',pretend:'محاكاة',tries:'المحاولات',rateNote:'التقدير مبسّط: يفترض مليون تخمين في الثانية',
+ 'res.cracked':'انكسرت!','res.locked':'قُفل الحساب مؤقتًا','res.held':'صمدت','res.code':'مطلوب رمز الهاتف','res.open':'دخل الغريب!',
+ pick:'أي رابط هو الآمن؟ اضغط عليه:',round:'الجولة',look:'اقرأ الرابطين في «أدوات التجربة»',lamp:'المصباح الذكي (وهمي)',port:'منفذ تجريبي',mine:'نفحص أجهزتنا نحن فقط',
+ 'v.changed':'جديدة','v.default':'الأصلية','v.closed':'مغلق','v.risk':'معرّض للخطر'
+};
+const en={
+ 'packets.title':'Packet Journey & Firewall','packets.badge':'You are a network guardian!','packets.safety':'Only change your home router with a grown-up.','packets.intro':'Messages travel as “packets”: laptop → router → server. Send your homework packet!',
+ 'packets.s.send':'Send the homework packet','packets.s.intruder':'Watch a suspicious packet','packets.s.rule':'Turn on a protection rule','packets.s.block':'Stop the suspicious packet','packets.s.all':'Try “block everything”','packets.s.restore':'Restore service safely','packets.t.good':'Homework packet','packets.t.bad':'Suspicious packet','packets.t.stranger':'Block strangers','packets.t.all':'Block everything',
+ 'packets.say.sent':'Delivered! Confidentiality: only the intended receiver reads it, and encryption helps. Now send the suspicious one.','packets.say.delivered':'Packet delivered.','packets.say.breach':'A stranger got in and might see private things: a confidentiality risk. Turn on “block strangers”.','packets.say.breachAgain':'It got in again. Turn on the rule.','packets.say.rule':'A firewall checks each packet against rules. Send the suspicious one again.','packets.say.ruleOn':'Rule on.','packets.say.ruleOff':'Rule off: the door is open.',
+ 'packets.say.blocked':'Stopped! Integrity: strangers can’t meddle with or change data. Now try “block everything”.','packets.say.stopped':'Suspicious packet stopped.','packets.say.allOn':'Everything is blocked. Send your homework and see.','packets.say.allOff':'Total block removed.','packets.say.tooMuch':'Even homework can’t get through! Availability: services must stay usable. Remove the total block.','packets.say.goodBlocked':'The good packet is blocked too.','packets.say.restored':'Smart protection: bad blocked, good passes.','packets.say.done':'You know the CIA triad!',
+ 'packets.learn':['Data travels in packets.','A firewall allows or blocks by rules.','Good security protects without breaking the service.'],'packets.r.fw':'Firewall','packets.r.ok':'Delivered','packets.r.stopped':'Stopped','packets.r.server':'Server',
+ 'password.title':'Password Strength & Lockout','password.badge':'You are a password pro!','password.safety':'Never type your real password here, and share it only with your parent or carer.','password.intro':'What makes a password strong? Try the weak example first.',
+ 'password.s.weak':'Try a weak password','password.s.crack':'Watch guessing crack it','password.s.strong':'Make a strong passphrase','password.s.lock':'Turn on lockout','password.s.twofa':'Add two-step login','password.t.weak':'Weak example','password.t.strong':'Strong example','password.t.attack':'Guess (pretend)','password.t.lock':'Lock after 5 tries','password.t.two':'Two-step login','password.t.leak':'Someone knows it',
+ 'password.say.weak':'banana123 is common, so it gets tried early. Press “Guess”.','password.say.cracked':'Cracked at once! Privacy lost. Now make a long phrase of unrelated words.','password.say.strong':'Length is your best weapon: random words are easy to remember, hard to guess. Don’t reuse this example. Turn on lockout.','password.say.locked':'Stopped after 5 tries! Lockout slows attackers, while the owner can return later: protection balanced with availability. Now turn on two-step login.','password.say.twofa':'Even with your password, they lack the code on your phone. Never share that code!',
+ 'password.say.s0':'Type something to test.','password.say.s1':'Very weak. Make it longer.','password.say.s2':'Medium. Add a word or two.','password.say.s3':'Good. Make it longer.','password.say.s4':'Strong!','password.say.empty':'Type a test word or pick an example.','password.say.attacking':'A pretend robot is guessing… simulation only.','password.say.lockOn':'Lockout on: 5 tries, then wait.','password.say.lockOff':'Lockout off.','password.say.twoOn':'Two-step on. Press “Someone knows it”.','password.say.twoOff':'Second step removed.','password.say.leakOpen':'With no second step, anyone with the password gets in!','password.say.codeStop':'They were asked for a code they don’t have.','password.say.lockedAgain':'Lockout stopped it.','password.say.crackedAgain':'The weak one cracked again.','password.say.held':'Not cracked in this short try.','password.say.done':'Your accounts are safer now!',
+ 'password.learn':['A long phrase beats a short complex word.','Use a different password for each account.','Two-step login adds a layer.'],'password.r.strength':'Strength','password.r.time':'Rough guessing time','password.r.lock':'Lockout','password.r.two':'Two-step',
+ 'phish.title':'Phishing Spotter & Patching','phish.badge':'You are a digital detective!','phish.safety':'Don’t tap strange links; tell a grown-up. Only protect your own devices, never scan others without permission.','phish.intro':'Which link is real? Read the site name letter by letter.',
+ 'phish.s.url1':'Spot link 1','phish.s.url2':'Spot link 2','phish.s.url3':'Spot link 3','phish.s.scan':'Check the smart lamp','phish.s.patch':'Update and new password','phish.s.close':'Close the open port','phish.t.scan':'Check my lamp','phish.t.patch':'Update + password','phish.t.close':'Close port',
+ 'phish.say.url1':'Right! The fake used the digit 1 for the letter l. Integrity: make sure the site isn’t a copy.','phish.say.url2':'The real site name is the last part before the first “/”. The fake was free-prize.example. Confidentiality: never type passwords into copies.','phish.say.url3':'Prize promises are a warning sign, and the https lock doesn’t mean a site is honest. Now check the lamp.','phish.say.bad1':'Look closely: letter l or digit 1?','phish.say.bad2':'Read the last part before “/”. Whose site is it really?','phish.say.bad3':'“gift” and “win”: that’s bait!',
+ 'phish.say.linksFirst':'Solve the links first.','phish.say.found':'The lamp has an open demo port and its factory password. Update and set a new password.','phish.say.allClosed':'All clear: no open ports.','phish.say.patched':'Updates fix known holes; a new password keeps strangers out. Now close the port.','phish.say.closed':'Door shut! Availability: your lamp works for you, and only you control it.','phish.say.scanFirst':'Check first to find the problem.','phish.say.patchFirst':'Update and change the password first.','phish.say.already':'Already done.','phish.say.done':'Traps spotted, holes patched!',
+ 'phish.learn':['Read the site name before tapping.','Update devices and change factory passwords.','Close what you don’t need.'],'phish.r.links':'Links spotted','phish.r.pass':'Password','phish.r.port':'Demo port','phish.r.lamp':'Lamp',
+ 'cia.c':'Confidentiality','cia.i':'Integrity','cia.a':'Availability','n.laptop':'My laptop','n.router':'Router','n.fw':'Firewall','n.server':'Server','from.kid':'From: me','from.unknown':'From: unknown',rules:'Firewall rules','rule.none':'No rules','rule.stranger':'Block unknown senders','rule.all':'Block every packet','v.all':'blocks all','v.smart':'smart','v.open':'open','v.safe':'safe','v.alarm':'alarm','v.on':'on','v.off':'off',
+ 'v.s0':'—','v.s1':'very weak','v.s2':'medium','v.s3':'good','v.s4':'strong','time.instant':'instant','time.minutes':'minutes','time.days':'days','time.years':'years','time.ages':'over a century',phrase:'camel-reads-under-rain-7',type:'Type a test password…',noReal:'⚠️ Never type your real password. Nothing here is saved.',pretend:'pretend',tries:'Tries',rateNote:'Simplified estimate: assumes a million guesses a second',
+ 'res.cracked':'Cracked!','res.locked':'Account locked for a while','res.held':'It held','res.code':'Phone code needed','res.open':'Stranger got in!',pick:'Which link is safe? Tap it:',round:'Round',look:'Read both links in “Experiment tools”',lamp:'Smart lamp (pretend)',port:'demo port',mine:'We only check our own devices','v.changed':'new','v.default':'factory','v.closed':'closed','v.risk':'at risk'
+};
+const fr={
+ 'packets.title':'Paquets et pare-feu','packets.badge':'Tu es gardien du réseau !','packets.safety':'On ne règle la box qu’avec un adulte.','packets.intro':'Les messages voyagent en paquets : ordinateur → routeur → serveur. Envoie tes devoirs !',
+ 'packets.s.send':'Envoyer les devoirs','packets.s.intruder':'Observer un paquet suspect','packets.s.rule':'Activer une règle','packets.s.block':'Arrêter le suspect','packets.s.all':'Essayer « tout bloquer »','packets.s.restore':'Rétablir le service','packets.t.good':'Paquet devoirs','packets.t.bad':'Paquet suspect','packets.t.stranger':'Bloquer les inconnus','packets.t.all':'Tout bloquer',
+ 'packets.say.sent':'Arrivé ! Confidentialité : seul le destinataire le lit. Envoie le suspect.','packets.say.delivered':'Paquet livré.','packets.say.breach':'Un inconnu est entré : risque pour la confidentialité. Bloque les inconnus.','packets.say.breachAgain':'Encore entré. Active la règle.','packets.say.rule':'Le pare-feu vérifie chaque paquet. Renvoie le suspect.','packets.say.ruleOn':'Règle active.','packets.say.ruleOff':'Règle désactivée.','packets.say.blocked':'Arrêté ! Intégrité : personne ne modifie les données. Essaie « tout bloquer ».','packets.say.stopped':'Suspect arrêté.','packets.say.allOn':'Tout est bloqué. Envoie tes devoirs.','packets.say.allOff':'Blocage total retiré.','packets.say.tooMuch':'Même les devoirs sont bloqués ! Disponibilité : le service doit rester utilisable.','packets.say.goodBlocked':'Le bon paquet est bloqué aussi.','packets.say.restored':'Protection intelligente !','packets.say.done':'Tu connais le triangle CIA !',
+ 'packets.learn':['Les données voyagent en paquets.','Le pare-feu autorise ou bloque.','Protéger sans casser le service.'],'packets.r.fw':'Pare-feu','packets.r.ok':'Livrés','packets.r.stopped':'Arrêtés','packets.r.server':'Serveur',
+ 'password.title':'Mots de passe','password.badge':'Tu es expert en mots de passe !','password.safety':'Ne tape jamais ton vrai mot de passe ici.','password.intro':'Qu’est-ce qui rend un mot de passe fort ? Essaie l’exemple faible.','password.s.weak':'Essayer un mot faible','password.s.crack':'Voir la devinette réussir','password.s.strong':'Créer une phrase forte','password.s.lock':'Activer le verrouillage','password.s.twofa':'Ajouter la double vérification','password.t.weak':'Exemple faible','password.t.strong':'Exemple fort','password.t.attack':'Deviner (simulé)','password.t.lock':'Bloquer après 5 essais','password.t.two':'Double vérification','password.t.leak':'Quelqu’un le connaît',
+ 'password.say.weak':'banana123 est courant. Appuie sur « Deviner ».','password.say.cracked':'Trouvé tout de suite ! Fais une longue phrase de mots sans lien.','password.say.strong':'La longueur est ta meilleure arme. N’utilise pas cet exemple. Active le verrouillage.','password.say.locked':'Arrêté après 5 essais ! Protection et disponibilité. Active la double vérification.','password.say.twofa':'Il lui manque le code du téléphone. Ne le partage jamais !','password.say.s0':'Tape un essai.','password.say.s1':'Très faible.','password.say.s2':'Moyen.','password.say.s3':'Bien.','password.say.s4':'Fort !','password.say.empty':'Tape un mot d’essai.','password.say.attacking':'Un robot fictif devine…','password.say.lockOn':'Verrouillage activé.','password.say.lockOff':'Verrouillage retiré.','password.say.twoOn':'Activé. Appuie sur « Quelqu’un le connaît ».','password.say.twoOff':'Retiré.','password.say.leakOpen':'Sans deuxième étape, il entre !','password.say.codeStop':'Il n’a pas le code.','password.say.lockedAgain':'Bloqué.','password.say.crackedAgain':'Encore trouvé.','password.say.held':'Pas trouvé cette fois.','password.say.done':'Tes comptes sont mieux protégés !',
+ 'password.learn':['Une longue phrase est plus forte.','Un mot de passe par compte.','La double vérification protège mieux.'],'password.r.strength':'Force','password.r.time':'Temps estimé','password.r.lock':'Verrou','password.r.two':'2 étapes',
+ 'phish.title':'Faux liens et réparations','phish.badge':'Tu es détective numérique !','phish.safety':'Ne touche pas aux liens bizarres. On ne vérifie que ses propres appareils.','phish.intro':'Quel lien est le vrai ? Lis le nom lettre par lettre.','phish.s.url1':'Repérer le lien 1','phish.s.url2':'Repérer le lien 2','phish.s.url3':'Repérer le lien 3','phish.s.scan':'Vérifier la lampe','phish.s.patch':'Mise à jour et mot de passe','phish.s.close':'Fermer le port','phish.t.scan':'Vérifier ma lampe','phish.t.patch':'Mettre à jour','phish.t.close':'Fermer le port',
+ 'phish.say.url1':'Oui ! Le faux mettait 1 à la place de l. Intégrité : ce n’est pas une copie.','phish.say.url2':'Le vrai nom est la fin avant le premier « / ». Confidentialité : pas de mot de passe sur une copie.','phish.say.url3':'Un cadeau promis est un piège, et le cadenas https ne prouve pas l’honnêteté.','phish.say.bad1':'Lettre l ou chiffre 1 ?','phish.say.bad2':'Lis la fin avant « / ».','phish.say.bad3':'« gift » et « win » : un appât !','phish.say.linksFirst':'D’abord les liens.','phish.say.found':'Port de démo ouvert et mot de passe d’usine. Mets à jour.','phish.say.allClosed':'Tout est fermé.','phish.say.patched':'Failles corrigées. Ferme le port.','phish.say.closed':'Porte fermée ! Disponibilité : ta lampe reste à toi.','phish.say.scanFirst':'Vérifie d’abord.','phish.say.patchFirst':'Mets à jour d’abord.','phish.say.already':'Déjà fait.','phish.say.done':'Pièges repérés, failles réparées !',
+ 'phish.learn':['Lis le nom du site.','Mets à jour et change les mots de passe d’usine.','Ferme l’inutile.'],'phish.r.links':'Liens repérés','phish.r.pass':'Mot de passe','phish.r.port':'Port','phish.r.lamp':'Lampe',
+ 'cia.c':'Confidentialité','cia.i':'Intégrité','cia.a':'Disponibilité','n.laptop':'Mon PC','n.router':'Routeur','n.fw':'Pare-feu','n.server':'Serveur','from.kid':'De : moi','from.unknown':'De : inconnu',rules:'Règles','rule.none':'Aucune règle','rule.stranger':'Bloquer les inconnus','rule.all':'Tout bloquer','v.all':'bloque tout','v.smart':'intelligent','v.open':'ouvert','v.safe':'sûr','v.alarm':'alerte','v.on':'activé','v.off':'arrêté',
+ 'v.s0':'—','v.s1':'très faible','v.s2':'moyen','v.s3':'bien','v.s4':'fort','time.instant':'immédiat','time.minutes':'minutes','time.days':'jours','time.years':'années','time.ages':'plus d’un siècle',phrase:'chameau-lit-sous-la-pluie-7',type:'Mot de passe d’essai…',noReal:'⚠️ Jamais ton vrai mot de passe. Rien n’est enregistré.',pretend:'simulé',tries:'Essais',rateNote:'Estimation simplifiée : un million d’essais par seconde',
+ 'res.cracked':'Trouvé !','res.locked':'Compte bloqué un moment','res.held':'Il tient','res.code':'Code du téléphone requis','res.open':'L’inconnu est entré !',pick:'Quel lien est sûr ?',round:'Manche',look:'Lis les liens dans « Outils »',lamp:'Lampe connectée (fictive)',port:'port de démo',mine:'Seulement nos appareils','v.changed':'nouveau','v.default':'d’usine','v.closed':'fermé','v.risk':'à risque'
+};
+window.Faeq.registerLab({id:'network',i18n:{ar,en,fr},experiments:[packets,password,phish]});
+})();
+</script>
+</body>
+</html>
